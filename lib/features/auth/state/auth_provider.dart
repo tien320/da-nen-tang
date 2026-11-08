@@ -6,17 +6,18 @@ import '../data/auth_repository.dart';
 enum AuthStatus { initializing, unauthenticated, authenticated, error }
 
 class AuthProvider extends ChangeNotifier {
-  AuthProvider({required AuthRepository repository})
-      : _repository = repository;
+  AuthProvider({required AuthRepository repository}) : _repository = repository;
 
   final AuthRepository _repository;
 
   AuthStatus status = AuthStatus.initializing;
   bool isBusy = false;
+  bool isDemoMode = false;
   String? errorMessage;
   Map<String, dynamic> user = const {};
 
   Future<void> restoreSession() async {
+    isDemoMode = false;
     try {
       final token = await _repository.readToken();
       if (token == null || token.isEmpty) {
@@ -45,6 +46,7 @@ class AuthProvider extends ChangeNotifier {
     required String password,
   }) async {
     isBusy = true;
+    isDemoMode = false;
     errorMessage = null;
     notifyListeners();
     try {
@@ -61,8 +63,17 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  void enterDemoMode({String name = 'Khách trải nghiệm'}) {
+    isDemoMode = true;
+    errorMessage = null;
+    user = {'name': name};
+    status = AuthStatus.authenticated;
+    notifyListeners();
+  }
+
   Future<void> logout() async {
-    await _repository.logout();
+    if (!isDemoMode) await _repository.logout();
+    isDemoMode = false;
     user = const {};
     errorMessage = null;
     status = AuthStatus.unauthenticated;

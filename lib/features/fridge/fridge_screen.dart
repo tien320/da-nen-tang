@@ -167,7 +167,7 @@ class FridgeScreen extends StatelessWidget {
                     const SizedBox(height: 18),
                     if (grocery.foods.isNotEmpty)
                       DropdownButtonFormField<String>(
-                        value: selectedFoodId,
+                        initialValue: selectedFoodId,
                         decoration: const InputDecoration(
                           labelText: 'Thực phẩm',
                           prefixIcon: Icon(Icons.restaurant_outlined),
@@ -206,7 +206,7 @@ class FridgeScreen extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.only(bottom: 12),
                         child: DropdownButtonFormField<String>(
-                          value: selectedUnit,
+                          initialValue: selectedUnit,
                           decoration: const InputDecoration(
                             labelText: 'Đơn vị',
                             prefixIcon: Icon(Icons.straighten_rounded),
@@ -240,7 +240,7 @@ class FridgeScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
-                      value: location,
+                      initialValue: location,
                       decoration: const InputDecoration(
                         labelText: 'Vị trí lưu trữ',
                         prefixIcon: Icon(Icons.kitchen_outlined),

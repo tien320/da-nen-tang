@@ -192,7 +192,7 @@ class MealsScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
-                  value: mealType,
+                  initialValue: mealType,
                   decoration: const InputDecoration(
                     labelText: 'Bữa ăn',
                     prefixIcon: Icon(Icons.schedule_rounded),

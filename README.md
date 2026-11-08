@@ -6,19 +6,21 @@ header `Authorization: Bearer ...` cho các request cần đăng nhập.
 
 ## Chạy ứng dụng
 
-Cần Flutter SDK. Nếu thư mục platform (`android/`, `ios/`, `web/`) chưa được tạo
-trong bản checkout này, khởi tạo chúng một lần trước. Cấu hình base URL Nginx/VPS
-trước khi chạy:
+Web preview đã được cấu hình. Có thể dùng **Xem thử không cần đăng nhập** hoặc
+**Đăng ký** để khám phá các màn hình bằng dữ liệu mẫu mà không cần backend.
+Đăng nhập thật cần backend đang chạy. Để chạy trên Microsoft Edge, thay base URL
+bằng Nginx/VPS của nhóm:
 
 ```bash
-flutter create --project-name smart_grocery --platforms android,ios,web .
 flutter pub get
-flutter run --dart-define=API_BASE_URL=https://api.example.com
+flutter run -d edge --dart-define=API_BASE_URL=https://api.example.com
 ```
 
 Mặc định dùng `http://10.0.2.2:8000` cho Android Emulator trỏ tới máy host. Trên
 thiết bị thật hoặc iOS, thay `api.example.com` bằng URL máy chủ có thể truy cập,
-ưu tiên HTTPS.
+ưu tiên HTTPS. Để tạo cấu hình native lần đầu, chạy
+`flutter create --project-name smart_grocery --platforms android,ios .` rồi cài
+Android SDK nếu phát triển trên Android.
 
 ## API được gọi
 

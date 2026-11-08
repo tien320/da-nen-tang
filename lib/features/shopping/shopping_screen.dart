@@ -87,7 +87,7 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                               color: AppColors.muted, fontSize: 11)),
                       const SizedBox(height: 8),
                       DropdownButtonFormField<String>(
-                        value: selectedList.id,
+                        initialValue: selectedList.id,
                         isExpanded: true,
                         decoration: const InputDecoration(
                           prefixIcon:
