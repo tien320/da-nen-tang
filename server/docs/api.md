@@ -213,8 +213,8 @@ Header `Idempotency-Key` trên `POST fridge/`: gửi lại cùng khóa không th
 
 Một "task" = một mặt hàng trong danh sách + người được giao. Thêm món mới mặc định giao cho người phụ trách danh sách.
 Mọi thành viên thêm / sửa món được, nhưng chỉ trưởng nhóm hoặc người tạo danh sách giao việc cho người khác
-(thành viên chỉ tự nhận việc, không thì `00284` ở Create tasks, `00307` ở Update task). Danh sách đã lưu trữ (`status: archived`) không thêm món được:
-sao chép để dùng lại. Món đã mua thì không đổi món / số lượng / đơn vị (`00909`) cho tới khi bỏ đánh dấu
+(thành viên chỉ tự nhận việc, không thì `00284` ở Create tasks, `00307` ở Update task). Danh sách đã lưu trữ (`status: archived`) chỉ để xem: không thêm, sửa, xóa món, không đánh dấu / bỏ đánh dấu đã mua (`00909`);
+sao chép để dùng lại, hoặc mở lại bằng `PUT shopping/` với `status: active`. Món đã mua thì không đổi món / số lượng / đơn vị (`00909`) cho tới khi bỏ đánh dấu
 (gửi kèm `isDone: false` trong cùng lần `PUT shopping/task/` cũng được).
 
 | # | API | Auth | Body / query | Bí danh | Trả về |
@@ -256,11 +256,14 @@ phần đang có. Nấu lần hai: `00909`. Xóa món đã nấu chỉ hủy m�
 | 47 | `PUT recipe/` | Nhóm | `recipeId`, `newName?`, `newHtmlContent?`, `newDescription?`, `newFoodName?`, `newIngredients?` | | recipe |
 | 48 | `DELETE recipe/` | Nhóm | `recipeId` | | `{ recipeId }` |
 | 49 | `GET recipe/` | Nhóm | `?foodId` (bỏ trống = tất cả), `?q` (không phân biệt dấu), `?favorite=true` | | danh sách, mỗi món có `isFavorite` |
-| 54 | `GET recipe/suggest/` *(mở rộng)* | Nhóm | `?limit` (mặc định theo cấu hình `suggest_limit`) | | công thức xếp theo tỉ lệ nguyên liệu có sẵn, ưu tiên đồ sắp hết hạn, rồi món yêu thích |
+| 54 | `GET recipe/suggest/` *(mở rộng)* | Nhóm | `?limit` (mặc định theo cấu hình `suggest_limit`) | | công thức xếp theo tỉ lệ nguyên liệu có sẵn (đồ đã quá hạn không tính), ưu tiên đồ sắp hết hạn trong `expiry_days` ngày, rồi món yêu thích |
 | 55 | `GET report/` *(mở rộng)* | Nhóm | `?from&to` (mặc định đầu tháng → hôm nay) | | tổng hợp mua / thêm / dùng / bỏ theo thực phẩm |
 | 56 | `POST recipe/favorite/` *(đề bài)* | Nhóm | `recipeId` | `id` | recipe (`isFavorite: true`); gọi lại không lỗi |
 | 57 | `DELETE recipe/favorite/` *(đề bài)* | Nhóm | `recipeId` | `id` | `{ recipeId, isFavorite: false }` |
 | 58 | `GET recipe/favorite/` *(đề bài)* | Nhóm | `?q&foodId` | | công thức yêu thích của người gọi, mới thích trước |
+
+`htmlContent` của công thức được lọc khi lưu: chỉ giữ thẻ định dạng (p, b, ul, h1–h6, table, a, img...), bỏ script, iframe,
+thuộc tính `on*` và link `javascript:`; lọc xong không còn gì thì trả lỗi `htmlContent`.
 
 Thống kê: lần "đã mua" bị bỏ đánh dấu không được tính (mua lại không bị gấp đôi số lượng và chi phí).
 `from` sau `to` trả `00900`.

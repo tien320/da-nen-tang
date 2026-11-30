@@ -74,11 +74,16 @@ export const replaceIngredients = async (recipeId, rows, db) => {
   }
 };
 
-/** Tổng tồn kho (đơn vị gốc) và hạn gần nhất của từng thực phẩm trong tủ của nhóm. */
-export const stockByFood = (groupId, db) =>
+/**
+ * Tổng tồn kho còn dùng được (đơn vị gốc) và hạn gần nhất của từng thực phẩm trong tủ của nhóm.
+ * Món đã quá hạn (expires_on < today) không tính: không gợi ý nấu bằng đồ hết hạn.
+ */
+export const stockByFood = (groupId, today, db) =>
   query(
     `SELECT food_id, sum(quantity_base) AS quantity_base, min(expires_on)::text AS nearest_expiry
-     FROM fridge_items WHERE group_id = $1 AND quantity_base > 0 GROUP BY food_id`,
-    [groupId],
+     FROM fridge_items
+     WHERE group_id = $1 AND quantity_base > 0 AND (expires_on IS NULL OR expires_on >= $2::date)
+     GROUP BY food_id`,
+    [groupId, today],
     db,
   );

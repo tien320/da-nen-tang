@@ -107,19 +107,21 @@ export async function deleteRecipe(group, { recipeId }) {
 
 /**
  * Gợi ý món: xếp công thức theo tỉ lệ nguyên liệu bắt buộc đã có đủ trong tủ,
- * ưu tiên món dùng đồ sắp hết hạn (≤ 3 ngày).
+ * ưu tiên món dùng đồ sắp hết hạn (≤ expiry_days ngày, mặc định 3).
+ * Đồ đã quá hạn không tính là có sẵn.
  */
 export async function suggest(user, group, { limit }) {
-  const [all, stock, day, max] = await Promise.all([
+  const day = await today(group.timeZone);
+  const [all, stock, max, soonDays] = await Promise.all([
     recipes.listRecipes(group.id, { userId: user.id }),
-    recipes.stockByFood(group.id),
-    today(group.timeZone),
+    recipes.stockByFood(group.id, day),
     limit ?? getSetting('suggest_limit'),
+    getSetting('expiry_days'),
   ]);
   const stockMap = new Map(stock.map((s) => [s.food_id, s]));
   const ingredients = await recipes.ingredientsOf(all.map((r) => r.id));
   const soon = new Date(`${day}T00:00:00Z`);
-  soon.setUTCDate(soon.getUTCDate() + 3);
+  soon.setUTCDate(soon.getUTCDate() + soonDays);
   const soonDay = soon.toISOString().slice(0, 10);
 
   const scored = all.map((r) => {

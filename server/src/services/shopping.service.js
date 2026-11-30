@@ -173,6 +173,7 @@ export async function deleteTask(user, group, { taskId }) {
     const task = await shopping.findTask(group.id, taskId, db, { lock: true });
     if (!task) throw taskNotFound();
     const list = await shopping.findList(group.id, task.shopping_list_id, db);
+    assertActive(list);
     assertCanManage(user, group, list);
     await shopping.deleteTask(task.id, task.item_id, db);
     return { taskId: task.id };
@@ -184,6 +185,7 @@ export async function updateTask(user, group, input) {
   const result = await withTransaction(async (db) => {
     const task = await shopping.findTask(group.id, taskId, db, { lock: true });
     if (!task) throw taskNotFound();
+    assertActive(await shopping.findList(group.id, task.shopping_list_id, db));
     // Đã mua thì số lượng đã cộng vào tủ lạnh: sửa món / số lượng phải hoàn tác trước.
     const same = (a, b) => !a || a.toLowerCase() === b?.toLowerCase();
     const changesStock =
@@ -233,6 +235,8 @@ export async function setTaskDone(user, group, { taskId, done = true, expiryDate
   return run(async (db) => {
     const task = await shopping.findTask(group.id, taskId, db, { lock: true });
     if (!task) throw taskNotFound();
+    // Danh sách đã lưu trữ chỉ để xem: không cộng / trừ tủ lạnh theo nó nữa.
+    if (!outerDb) assertActive(await shopping.findList(group.id, task.shopping_list_id, db));
     const purchaseKey = `purchase:task:${task.id}`;
 
     if (done && task.task_status !== 'done') {

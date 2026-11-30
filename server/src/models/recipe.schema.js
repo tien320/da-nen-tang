@@ -1,11 +1,16 @@
 import { z } from 'zod';
 import { text, optText, id, quantity, bool, date, withAliases, jsonArray } from './common.js';
+import { cleanHtml } from '../utils/html.js';
 
 // Nhóm 10 + API mở rộng #54.
 const ingredient = withAliases(
   { unit: ['unitName'], optional: ['isOptional'] },
   { foodId: id.optional(), foodName: optText(160), quantity: quantity.optional(), unit: optText(60), optional: bool.optional(), note: optText(300) },
 ).refine((v) => v.foodId || v.foodName, { message: 'cần foodName', path: ['foodName'] });
+
+// Lọc HTML ngay khi nhận (L3): chỉ còn thẻ định dạng; lọc xong rỗng thì coi như không có nội dung.
+const html = (field) => field.transform((v) => (v === undefined ? v : cleanHtml(v)));
+const noContent = 'không còn nội dung sau khi bỏ thẻ không được phép (script, iframe...)';
 
 const minutes = z.coerce.number().int().min(0).max(10_000);
 
@@ -14,7 +19,7 @@ export const createRecipe = withAliases(
   {
     name: text(160),
     foodName: optText(160),
-    htmlContent: text(100_000),
+    htmlContent: html(text(100_000)).pipe(z.string().min(1, noContent)),
     description: optText(2000),
     servings: z.coerce.number().positive().optional(),
     prepMinutes: minutes.optional(),
@@ -28,7 +33,7 @@ export const updateRecipe = withAliases(
   {
     recipeId: id,
     newName: optText(160),
-    newHtmlContent: optText(100_000),
+    newHtmlContent: html(optText(100_000)).pipe(z.string().min(1, noContent).optional()),
     newDescription: optText(2000),
     newFoodName: optText(160),
     newServings: z.coerce.number().positive().optional(),

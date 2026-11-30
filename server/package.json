@@ -30,6 +30,7 @@
     "multer": "^2.5.0",
     "node-cron": "^4.6.0",
     "pg": "^8.23.1",
+    "sanitize-html": "^2.18.2",
     "swagger-ui-dist": "5.17.14",
     "zod": "^4.6.7"
   },
