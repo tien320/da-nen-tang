@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../app/theme/app_theme.dart';
-import '../../features/grocery/state/grocery_provider.dart';
 import '../../shared/widgets/app_components.dart';
 import 'state/auth_provider.dart';
 
@@ -140,25 +139,6 @@ class _AuthScreenState extends State<AuthScreen> {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      TextButton.icon(
-                        onPressed: auth.isBusy
-                            ? null
-                            : () {
-                                context.read<GroceryProvider>().loadDemoData();
-                                auth.enterDemoMode();
-                              },
-                        icon: const Icon(Icons.visibility_outlined),
-                        label: const Text('Xem thử không cần đăng nhập'),
-                        style: TextButton.styleFrom(
-                          foregroundColor: AppColors.green,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Đăng ký và xem thử hiện dùng dữ liệu trên thiết bị, chưa gửi backend.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: AppColors.muted, fontSize: 11),
-                      ),
                     ],
                   ),
                 ),
@@ -230,7 +210,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ),
                     const SizedBox(height: 8),
                     const Text(
-                      'Tạo tài khoản xem thử để trải nghiệm Smart Grocery',
+                      'Tạo tài khoản Smart Grocery',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: AppColors.muted),
                     ),
@@ -285,15 +265,30 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           : null,
                     ),
                     const SizedBox(height: 22),
-                    ElevatedButton(
-                      onPressed: _registerDemo,
-                      child: const Text('Tạo tài khoản & xem thử'),
+                    Consumer<AuthProvider>(
+                      builder: (context, auth, _) => ElevatedButton(
+                        onPressed: auth.isBusy ? null : () => _register(auth),
+                        child: auth.isBusy
+                            ? const SizedBox(
+                                width: 21,
+                                height: 21,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Text('Đăng ký'),
+                      ),
                     ),
-                    const SizedBox(height: 12),
-                    const Text(
-                      'Đăng ký API chưa được cung cấp. Tài khoản này chỉ dùng xem giao diện và không được lưu.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: AppColors.muted, fontSize: 11),
+                    Consumer<AuthProvider>(
+                      builder: (context, auth, _) => auth.errorMessage == null
+                          ? const SizedBox.shrink()
+                          : Padding(
+                              padding: const EdgeInsets.only(top: 14),
+                              child: _ErrorBanner(
+                                message: auth.errorMessage!,
+                              ),
+                            ),
                     ),
                   ],
                 ),
@@ -305,13 +300,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
-  void _registerDemo() {
+  Future<void> _register(AuthProvider auth) async {
     if (!_formKey.currentState!.validate()) return;
-    context.read<GroceryProvider>().loadDemoData();
-    context
-        .read<AuthProvider>()
-        .enterDemoMode(name: _nameController.text.trim());
-    Navigator.of(context).popUntil((route) => route.isFirst);
+    await auth.register(
+      name: _nameController.text.trim(),
+      email: _emailController.text.trim(),
+      password: _passwordController.text,
+    );
+    if (!mounted) return;
+    if (auth.errorMessage == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('Đăng ký thành công. Vui lòng đăng nhập.')),
+      );
+      Navigator.of(context).pop();
+    }
   }
 }
 

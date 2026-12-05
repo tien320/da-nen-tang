@@ -12,12 +12,10 @@ class AuthProvider extends ChangeNotifier {
 
   AuthStatus status = AuthStatus.initializing;
   bool isBusy = false;
-  bool isDemoMode = false;
   String? errorMessage;
   Map<String, dynamic> user = const {};
 
   Future<void> restoreSession() async {
-    isDemoMode = false;
     try {
       final token = await _repository.readToken();
       if (token == null || token.isEmpty) {
@@ -46,7 +44,6 @@ class AuthProvider extends ChangeNotifier {
     required String password,
   }) async {
     isBusy = true;
-    isDemoMode = false;
     errorMessage = null;
     notifyListeners();
     try {
@@ -63,17 +60,29 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  void enterDemoMode({String name = 'Khách trải nghiệm'}) {
-    isDemoMode = true;
+  Future<void> register({
+    required String name,
+    required String email,
+    required String password,
+  }) async {
+    isBusy = true;
     errorMessage = null;
-    user = {'name': name};
-    status = AuthStatus.authenticated;
     notifyListeners();
+    try {
+      await _repository.register(name: name, email: email, password: password);
+      status = AuthStatus.unauthenticated;
+    } catch (error) {
+      errorMessage = error is ApiException
+          ? error.message
+          : 'Đăng ký không thành công: $error';
+    } finally {
+      isBusy = false;
+      notifyListeners();
+    }
   }
 
   Future<void> logout() async {
-    if (!isDemoMode) await _repository.logout();
-    isDemoMode = false;
+    await _repository.logout();
     user = const {};
     errorMessage = null;
     status = AuthStatus.unauthenticated;

@@ -24,12 +24,7 @@ class _AppShellState extends State<AppShell> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final grocery = context.read<GroceryProvider>();
-      if (context.read<AuthProvider>().isDemoMode) {
-        grocery.loadDemoData();
-      } else {
-        grocery.loadAll();
-      }
+      context.read<GroceryProvider>().loadAll();
     });
   }
 
@@ -111,32 +106,7 @@ class _AppShellState extends State<AppShell> {
           ),
         ],
       ),
-      body: Column(
-        children: [
-          if (auth.isDemoMode)
-            Container(
-              width: double.infinity,
-              color: AppColors.yellowLight,
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 9),
-              child: const Row(
-                children: [
-                  Icon(Icons.visibility_outlined,
-                      size: 16, color: AppColors.ink),
-                  SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Chế độ xem thử · Dữ liệu mẫu, chưa đồng bộ với máy chủ',
-                      style: TextStyle(color: AppColors.ink, fontSize: 11),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          Expanded(
-            child: IndexedStack(index: _selectedIndex, children: pages),
-          ),
-        ],
-      ),
+      body: IndexedStack(index: _selectedIndex, children: pages),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
         onDestinationSelected: (index) =>

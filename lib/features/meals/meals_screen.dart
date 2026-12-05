@@ -32,8 +32,8 @@ class MealsScreen extends StatelessWidget {
                         const SizedBox(height: 4),
                         const Text(
                           'Lên kế hoạch bữa ăn cho gia đình',
-                          style: TextStyle(
-                              color: AppColors.muted, fontSize: 12),
+                          style:
+                              TextStyle(color: AppColors.muted, fontSize: 12),
                         ),
                       ],
                     ),
@@ -63,8 +63,7 @@ class MealsScreen extends StatelessWidget {
                   padding: EdgeInsets.all(28),
                   child: Center(child: CircularProgressIndicator()),
                 )
-              else if (grocery.mealsError != null &&
-                  grocery.mealPlans.isEmpty)
+              else if (grocery.mealsError != null && grocery.mealPlans.isEmpty)
                 _ErrorPanel(
                   message: grocery.mealsError!,
                   onRetry: grocery.loadMeals,
@@ -105,8 +104,7 @@ class MealsScreen extends StatelessWidget {
                   padding: EdgeInsets.all(28),
                   child: Center(child: CircularProgressIndicator()),
                 )
-              else if (grocery.recipesError != null &&
-                  grocery.recipes.isEmpty)
+              else if (grocery.recipesError != null && grocery.recipes.isEmpty)
                 _ErrorPanel(
                   message: grocery.recipesError!,
                   onRetry: grocery.loadRecipes,
@@ -119,8 +117,7 @@ class MealsScreen extends StatelessWidget {
                     padding: const EdgeInsets.only(bottom: 10),
                     child: _RecipeTile(
                       recipe: recipe,
-                      isDeleting:
-                          grocery.deletingRecipeIds.contains(recipe.id),
+                      isDeleting: grocery.deletingRecipeIds.contains(recipe.id),
                       onDelete: () => _deleteRecipe(context, grocery, recipe),
                     ),
                   ),
@@ -232,7 +229,7 @@ class MealsScreen extends StatelessWidget {
                           if (!formKey.currentState!.validate()) return;
                           setSheetState(() => submitting = true);
                           try {
-                            await grocery.updateMealPlan(
+                            await grocery.createMealPlan(
                               title: titleController.text.trim(),
                               date: _formatDateIso(date),
                               mealType: mealType,
@@ -322,8 +319,8 @@ class _MealTile extends StatelessWidget {
               color: AppColors.yellowLight,
               borderRadius: BorderRadius.circular(13),
             ),
-            child: const Icon(Icons.restaurant_rounded,
-                color: AppColors.yellow),
+            child:
+                const Icon(Icons.restaurant_rounded, color: AppColors.yellow),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -338,8 +335,7 @@ class _MealTile extends StatelessWidget {
                   [meal.mealType, meal.dateLabel]
                       .where((value) => value.isNotEmpty)
                       .join(' · '),
-                  style: const TextStyle(
-                      color: AppColors.muted, fontSize: 11),
+                  style: const TextStyle(color: AppColors.muted, fontSize: 11),
                 ),
               ],
             ),
@@ -374,8 +370,7 @@ class _RecipeTile extends StatelessWidget {
               color: AppColors.greenLight,
               borderRadius: BorderRadius.circular(13),
             ),
-            child: const Icon(Icons.menu_book_rounded,
-                color: AppColors.green),
+            child: const Icon(Icons.menu_book_rounded, color: AppColors.green),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -391,8 +386,8 @@ class _RecipeTile extends StatelessWidget {
                     recipe.description,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        color: AppColors.muted, fontSize: 11),
+                    style:
+                        const TextStyle(color: AppColors.muted, fontSize: 11),
                   ),
                 ],
                 if (recipe.duration.isNotEmpty) ...[
