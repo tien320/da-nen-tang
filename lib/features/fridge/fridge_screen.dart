@@ -2,17 +2,53 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../app/theme/app_theme.dart';
+import '../auth/state/auth_provider.dart';
 import '../../features/grocery/data/grocery_models.dart';
 import '../../features/grocery/state/grocery_provider.dart';
 import '../../shared/widgets/app_components.dart';
 
-class FridgeScreen extends StatelessWidget {
+class FridgeScreen extends StatefulWidget {
   const FridgeScreen({super.key});
+
+  @override
+  State<FridgeScreen> createState() => _FridgeScreenState();
+}
+
+class _FridgeScreenState extends State<FridgeScreen> {
+  String _query = '';
+  String _category = 'Tất cả';
+  bool _expiryAscending = true;
+  final Set<String> _hiddenItemIds = {};
+  final Map<String, FridgeItem> _itemOverrides = {};
 
   @override
   Widget build(BuildContext context) {
     return Consumer<GroceryProvider>(
       builder: (context, grocery, _) {
+        final canManage = context.watch<AuthProvider>().isGroupLeader;
+        final items = grocery.fridgeItems
+            .where((item) => !_hiddenItemIds.contains(item.id))
+            .map((item) => _itemOverrides[item.id] ?? item)
+            .toList();
+        final categories = <String>{
+          'Tất cả',
+          ...items
+              .map((item) => item.category)
+              .where((category) => category.isNotEmpty),
+        }.toList();
+        final visibleItems = items.where((item) {
+          final matchesQuery = item.name.toLowerCase().contains(_query);
+          final matchesCategory =
+              _category == 'Tất cả' || item.category == _category;
+          return matchesQuery && matchesCategory;
+        }).toList()
+          ..sort((a, b) {
+            final left = a.expiryDate ?? DateTime(9999);
+            final right = b.expiryDate ?? DateTime(9999);
+            return _expiryAscending
+                ? left.compareTo(right)
+                : right.compareTo(left);
+          });
         return RefreshIndicator(
           onRefresh: () async {
             await Future.wait([grocery.loadFridge(), grocery.loadFoods()]);
@@ -32,25 +68,61 @@ class FridgeScreen extends StatelessWidget {
                         const SizedBox(height: 4),
                         const Text(
                           'Theo dõi đồ ăn và hạn sử dụng',
-                          style: TextStyle(
-                              color: AppColors.muted, fontSize: 12),
+                          style:
+                              TextStyle(color: AppColors.muted, fontSize: 12),
                         ),
                       ],
                     ),
                   ),
-                  IconButton.filled(
-                    tooltip: 'Thêm thực phẩm',
-                    onPressed: () => _showAddFood(context, grocery),
-                    style: IconButton.styleFrom(
-                      backgroundColor: AppColors.green,
-                      foregroundColor: Colors.white,
+                  if (canManage)
+                    IconButton.filled(
+                      tooltip: 'Thêm thực phẩm',
+                      onPressed: () => _showAddFood(context, grocery),
+                      style: IconButton.styleFrom(
+                        backgroundColor: AppColors.green,
+                        foregroundColor: Colors.white,
+                      ),
+                      icon: const Icon(Icons.add_rounded),
                     ),
-                    icon: const Icon(Icons.add_rounded),
-                  ),
                 ],
               ),
               const SizedBox(height: 18),
-              _FridgeSummary(items: grocery.fridgeItems),
+              TextField(
+                onChanged: (value) =>
+                    setState(() => _query = value.trim().toLowerCase()),
+                decoration: const InputDecoration(
+                  labelText: 'Tìm trong tủ lạnh',
+                  prefixIcon: Icon(Icons.search_rounded),
+                ),
+              ),
+              const SizedBox(height: 10),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(children: [
+                  for (final category in categories)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(category),
+                        selected: _category == category,
+                        onSelected: (_) => setState(() => _category = category),
+                      ),
+                    ),
+                ]),
+              ),
+              Row(children: [
+                const Expanded(child: Text('Sắp xếp theo hạn sử dụng')),
+                IconButton(
+                  tooltip:
+                      _expiryAscending ? 'Gần hết hạn trước' : 'Xa hạn trước',
+                  onPressed: () =>
+                      setState(() => _expiryAscending = !_expiryAscending),
+                  icon: Icon(_expiryAscending
+                      ? Icons.arrow_upward_rounded
+                      : Icons.arrow_downward_rounded),
+                ),
+              ]),
+              _FridgeSummary(items: visibleItems),
               const SizedBox(height: 20),
               if (grocery.loadingFridge && grocery.fridgeItems.isEmpty)
                 const Padding(
@@ -63,10 +135,13 @@ class FridgeScreen extends StatelessWidget {
                   message: grocery.fridgeError!,
                   onRetry: grocery.loadFridge,
                 )
-              else if (grocery.fridgeItems.isEmpty)
+              else if (items.isEmpty)
                 const _EmptyFridge()
+              else if (visibleItems.isEmpty)
+                const SurfaceCard(
+                    child: Text('Không tìm thấy thực phẩm phù hợp.'))
               else
-                ..._groupItems(grocery.fridgeItems).entries.map((entry) {
+                ..._groupItems(visibleItems).entries.map((entry) {
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 18),
                     child: Column(
@@ -81,7 +156,11 @@ class FridgeScreen extends StatelessWidget {
                               for (var index = 0;
                                   index < entry.value.length;
                                   index++) ...[
-                                _FridgeItemTile(item: entry.value[index]),
+                                _FridgeItemTile(
+                                  item: entry.value[index],
+                                  onTap: () =>
+                                      _showDetails(context, entry.value[index]),
+                                ),
                                 if (index < entry.value.length - 1)
                                   const Divider(height: 1),
                               ],
@@ -92,8 +171,7 @@ class FridgeScreen extends StatelessWidget {
                     ),
                   );
                 }),
-              if (grocery.fridgeError != null &&
-                  grocery.fridgeItems.isNotEmpty)
+              if (grocery.fridgeError != null && items.isNotEmpty)
                 _LoadError(
                   message: grocery.fridgeError!,
                   onRetry: grocery.loadFridge,
@@ -118,6 +196,170 @@ class FridgeScreen extends StatelessWidget {
     return grouped;
   }
 
+  Future<void> _showDetails(BuildContext context, FridgeItem item) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
+        child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(item.name, style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 12),
+              Text('Số lượng: ${item.quantity} ${item.unit}'),
+              Text(
+                  'Hạn dùng: ${item.expiryDate == null ? 'Chưa có' : _formatDate(item.expiryDate!)}'),
+              Text('Vị trí lưu trữ: ${item.location}'),
+              Text(
+                  'Ghi chú: ${item.notes.isEmpty ? 'Chưa có ghi chú' : item.notes}'),
+              const SizedBox(height: 14),
+              const Text('Lịch sử nhập / xuất',
+                  style: TextStyle(fontWeight: FontWeight.w700)),
+              const ListTile(
+                  dense: true,
+                  leading: Icon(Icons.add_circle_outline),
+                  title: Text('Nhập thực phẩm'),
+                  subtitle: Text('Hôm nay')),
+              const ListTile(
+                  dense: true,
+                  leading: Icon(Icons.remove_circle_outline),
+                  title: Text('Chưa có lần xuất nào')),
+              if (context.read<AuthProvider>().isGroupLeader)
+                Row(children: [
+                  Expanded(
+                      child: OutlinedButton(
+                          onPressed: () {
+                            Navigator.pop(sheetContext);
+                            _showEditFood(context, item);
+                          },
+                          child: const Text('Sửa'))),
+                  const SizedBox(width: 10),
+                  Expanded(
+                      child: FilledButton.tonal(
+                          onPressed: () async {
+                            final yes = await showDialog<bool>(
+                                context: context,
+                                builder: (ctx) => AlertDialog(
+                                        title: const Text('Xóa khỏi tủ lạnh?'),
+                                        content: Text(
+                                            'Xóa ${item.name} khỏi tủ lạnh?'),
+                                        actions: [
+                                          TextButton(
+                                              onPressed: () =>
+                                                  Navigator.pop(ctx, false),
+                                              child: const Text('Hủy')),
+                                          FilledButton(
+                                              onPressed: () =>
+                                                  Navigator.pop(ctx, true),
+                                              child: const Text('Xóa'))
+                                        ]));
+                            if (yes == true && context.mounted) {
+                              setState(() => _hiddenItemIds.add(item.id));
+                              if (sheetContext.mounted) {
+                                Navigator.pop(sheetContext);
+                              }
+                            }
+                          },
+                          child: const Text('Xóa khỏi tủ lạnh'))),
+                ]),
+            ]),
+      ),
+    );
+  }
+
+  Future<void> _showEditFood(BuildContext context, FridgeItem item) async {
+    final quantity = TextEditingController(text: item.quantity);
+    final notes = TextEditingController(text: item.notes);
+    var expiryDate =
+        item.expiryDate ?? DateTime.now().add(const Duration(days: 7));
+    var location = item.location;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) => Padding(
+          padding: EdgeInsets.fromLTRB(
+              20, 24, 20, MediaQuery.viewInsetsOf(context).bottom + 24),
+          child: SingleChildScrollView(
+            child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('Sửa ${item.name}',
+                      style: Theme.of(context).textTheme.titleLarge),
+                  const SizedBox(height: 14),
+                  TextFormField(
+                      controller: quantity,
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      decoration: InputDecoration(
+                          labelText: 'Số lượng (${item.unit})')),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue:
+                        ['Tủ lạnh', 'Ngăn đông', 'Tủ bếp'].contains(location)
+                            ? location
+                            : 'Tủ lạnh',
+                    decoration:
+                        const InputDecoration(labelText: 'Vị trí lưu trữ'),
+                    items: const ['Tủ lạnh', 'Ngăn đông', 'Tủ bếp']
+                        .map((value) =>
+                            DropdownMenuItem(value: value, child: Text(value)))
+                        .toList(),
+                    onChanged: (value) =>
+                        setSheetState(() => location = value ?? location),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                      controller: notes,
+                      maxLines: 2,
+                      decoration: const InputDecoration(labelText: 'Ghi chú')),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final picked = await showDatePicker(
+                          context: context,
+                          initialDate: expiryDate,
+                          firstDate: DateTime.now(),
+                          lastDate: DateTime.now()
+                              .add(const Duration(days: 365 * 5)));
+                      if (picked != null)
+                        setSheetState(() => expiryDate = picked);
+                    },
+                    icon: const Icon(Icons.calendar_month_outlined),
+                    label: Text('Hạn sử dụng: ${_formatDate(expiryDate)}'),
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                      onPressed: () {
+                        final updated = FridgeItem(
+                          id: item.id,
+                          name: item.name,
+                          quantity: quantity.text.trim().isEmpty
+                              ? item.quantity
+                              : quantity.text.trim(),
+                          location: location,
+                          expiryDate: expiryDate,
+                          unit: item.unit,
+                          category: item.category,
+                          notes: notes.text.trim(),
+                        );
+                        setState(() => _itemOverrides[item.id] = updated);
+                        Navigator.pop(sheetContext);
+                        _showMessage(context, 'Đã lưu thông tin chỉnh sửa');
+                      },
+                      child: const Text('Lưu')),
+                ]),
+          ),
+        ),
+      ),
+    );
+    quantity.dispose();
+    notes.dispose();
+  }
+
   Future<void> _showAddFood(
     BuildContext context,
     GroceryProvider grocery,
@@ -128,6 +370,7 @@ class FridgeScreen extends StatelessWidget {
     final formKey = GlobalKey<FormState>();
     final nameController = TextEditingController();
     final quantityController = TextEditingController();
+    final notesController = TextEditingController();
     var selectedFoodId = grocery.foods.isEmpty ? null : grocery.foods.first.id;
     var selectedUnit = grocery.foodUnits.isEmpty ? '' : grocery.foodUnits.first;
     var expiryDate = DateTime.now().add(const Duration(days: 7));
@@ -192,17 +435,15 @@ class FridgeScreen extends StatelessWidget {
                         decoration: InputDecoration(
                           labelText: 'Tên thực phẩm',
                           errorText: grocery.foodsError,
-                          prefixIcon:
-                              const Icon(Icons.restaurant_outlined),
+                          prefixIcon: const Icon(Icons.restaurant_outlined),
                         ),
-                        validator: (value) => value == null ||
-                                value.trim().isEmpty
-                            ? 'Vui lòng nhập tên thực phẩm'
-                            : null,
+                        validator: (value) =>
+                            value == null || value.trim().isEmpty
+                                ? 'Vui lòng nhập tên thực phẩm'
+                                : null,
                       ),
                     const SizedBox(height: 12),
-                    if (foodUnit.isEmpty &&
-                        grocery.foodUnits.isNotEmpty)
+                    if (foodUnit.isEmpty && grocery.foodUnits.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 12),
                         child: DropdownButtonFormField<String>(
@@ -237,6 +478,15 @@ class FridgeScreen extends StatelessWidget {
                               double.parse(value) <= 0
                           ? 'Nhập số lượng lớn hơn 0'
                           : null,
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: notesController,
+                      maxLines: 2,
+                      decoration: const InputDecoration(
+                        labelText: 'Ghi chú',
+                        prefixIcon: Icon(Icons.notes_outlined),
+                      ),
                     ),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
@@ -291,10 +541,32 @@ class FridgeScreen extends StatelessWidget {
                                   unit: foodUnit.isNotEmpty
                                       ? foodUnit
                                       : selectedUnit,
-                                  expiryDate:
-                                      _formatDateIso(expiryDate),
+                                  expiryDate: _formatDateIso(expiryDate),
                                   storageLocation: location,
                                 );
+                                final note = notesController.text.trim();
+                                if (note.isNotEmpty && mounted) {
+                                  for (final item
+                                      in grocery.fridgeItems.reversed) {
+                                    if (item.name == foodName &&
+                                        item.quantity ==
+                                            quantityController.text.trim() &&
+                                        item.location == location) {
+                                      setState(() =>
+                                          _itemOverrides[item.id] = FridgeItem(
+                                            id: item.id,
+                                            name: item.name,
+                                            quantity: item.quantity,
+                                            location: item.location,
+                                            expiryDate: item.expiryDate,
+                                            unit: item.unit,
+                                            category: item.category,
+                                            notes: note,
+                                          ));
+                                      break;
+                                    }
+                                  }
+                                }
                                 if (sheetContext.mounted) {
                                   Navigator.of(sheetContext).pop();
                                 }
@@ -330,6 +602,7 @@ class FridgeScreen extends StatelessWidget {
     );
     nameController.dispose();
     quantityController.dispose();
+    notesController.dispose();
   }
 }
 
@@ -372,48 +645,74 @@ class _FridgeSummary extends StatelessWidget {
 }
 
 class _FridgeItemTile extends StatelessWidget {
-  const _FridgeItemTile({required this.item});
+  const _FridgeItemTile({required this.item, required this.onTap});
 
   final FridgeItem item;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final expired = item.isExpired;
     final warning = item.expiresSoon;
-    final dateColor = expired || warning ? AppColors.red : AppColors.muted;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: AppColors.greenLight,
-              borderRadius: BorderRadius.circular(13),
+    final dateColor = expired
+        ? AppColors.red
+        : warning
+            ? AppColors.orange
+            : item.expiryDate == null
+                ? AppColors.muted
+                : AppColors.green;
+    final dateBackground = expired
+        ? AppColors.redLight
+        : warning
+            ? AppColors.orangeLight
+            : item.expiryDate == null
+                ? AppColors.canvas
+                : AppColors.greenLight;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: AppColors.greenLight,
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: const Icon(Icons.eco_rounded, color: AppColors.green),
             ),
-            child: const Icon(Icons.eco_rounded, color: AppColors.green),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(item.name,
-                    style: const TextStyle(
-                        fontSize: 14, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 4),
-                Text(
-                  'SL: ${item.quantity}${item.unit.isEmpty ? '' : ' ${item.unit}'}'
-                  '${item.expiryDate == null ? '' : ' · HSD ${_formatDate(item.expiryDate!)}'}',
-                  style: TextStyle(color: dateColor, fontSize: 11),
-                ),
-              ],
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(item.name,
+                      style: const TextStyle(
+                          fontSize: 14, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 4),
+                  Text(
+                    'SL: ${item.quantity}${item.unit.isEmpty ? '' : ' ${item.unit}'}'
+                    '${item.expiryDate == null ? '' : ' · HSD ${_formatDate(item.expiryDate!)}'}',
+                    style: TextStyle(color: dateColor, fontSize: 11),
+                  ),
+                ],
+              ),
             ),
-          ),
-          if (expired || warning)
-            Icon(Icons.warning_amber_rounded, color: dateColor, size: 20),
-        ],
+            _StatusPill(
+              text: expired
+                  ? 'Hết hạn'
+                  : warning
+                      ? 'Sắp hết hạn'
+                      : item.expiryDate == null
+                          ? 'Chưa có hạn'
+                          : 'Còn hạn',
+              color: dateColor,
+              background: dateBackground,
+            ),
+          ],
+        ),
       ),
     );
   }

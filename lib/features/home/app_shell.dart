@@ -6,6 +6,8 @@ import '../../features/auth/state/auth_provider.dart';
 import '../../features/grocery/state/grocery_provider.dart';
 import '../fridge/fridge_screen.dart';
 import '../meals/meals_screen.dart';
+import '../more/more_screens.dart';
+import '../recipes/recipes_screen.dart';
 import '../shopping/shopping_screen.dart';
 
 class AppShell extends StatefulWidget {
@@ -17,25 +19,26 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   int _selectedIndex = 0;
-  static const _titles = ['Tủ lạnh', 'Đi chợ', 'Bữa ăn & công thức'];
+  static const _titles = ['Tủ lạnh', 'Đi chợ', 'Bữa ăn', 'Công thức', 'Thêm'];
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final grocery = context.read<GroceryProvider>();
-      if (context.read<AuthProvider>().isDemoMode) {
-        grocery.loadDemoData();
-      } else {
-        grocery.loadAll();
-      }
+      context.read<GroceryProvider>().loadAll();
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    const pages = [FridgeScreen(), ShoppingScreen(), MealsScreen()];
+    const pages = [
+      FridgeScreen(),
+      ShoppingScreen(),
+      MealsScreen(),
+      RecipesScreen(),
+      MoreMenuScreen(),
+    ];
     final auth = context.watch<AuthProvider>();
 
     return Scaffold(
@@ -67,6 +70,14 @@ class _AppShellState extends State<AppShell> {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'Thông báo',
+            icon: const Icon(Icons.notifications_outlined),
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute<void>(
+                  builder: (_) => const NotificationInboxScreen()),
+            ),
+          ),
           PopupMenuButton<String>(
             tooltip: 'Tài khoản',
             onSelected: (value) async {
@@ -111,32 +122,7 @@ class _AppShellState extends State<AppShell> {
           ),
         ],
       ),
-      body: Column(
-        children: [
-          if (auth.isDemoMode)
-            Container(
-              width: double.infinity,
-              color: AppColors.yellowLight,
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 9),
-              child: const Row(
-                children: [
-                  Icon(Icons.visibility_outlined,
-                      size: 16, color: AppColors.ink),
-                  SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Chế độ xem thử · Dữ liệu mẫu, chưa đồng bộ với máy chủ',
-                      style: TextStyle(color: AppColors.ink, fontSize: 11),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          Expanded(
-            child: IndexedStack(index: _selectedIndex, children: pages),
-          ),
-        ],
-      ),
+      body: IndexedStack(index: _selectedIndex, children: pages),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
         onDestinationSelected: (index) =>
@@ -156,6 +142,16 @@ class _AppShellState extends State<AppShell> {
             icon: Icon(Icons.restaurant_menu_rounded),
             selectedIcon: Icon(Icons.restaurant_rounded),
             label: 'Bữa ăn',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.menu_book_outlined),
+            selectedIcon: Icon(Icons.menu_book_rounded),
+            label: 'Công thức',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.grid_view_rounded),
+            selectedIcon: Icon(Icons.grid_view_rounded),
+            label: 'Thêm',
           ),
         ],
       ),

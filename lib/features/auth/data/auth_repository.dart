@@ -12,6 +12,22 @@ class AuthRepository {
   final ApiClient _api;
   final FlutterSecureStorage _storage;
 
+  Future<void> register({
+    required String name,
+    required String email,
+    required String password,
+  }) async {
+    // TODO(API): POST /user/register/ — confirm the registration contract with the backend.
+    await _api.postData(
+      'user/register/',
+      data: {
+        'name': name,
+        'email': email,
+        'password': password,
+      },
+    );
+  }
+
   Future<Map<String, dynamic>> login({
     required String email,
     required String password,
@@ -39,6 +55,61 @@ class AuthRepository {
     if (nestedUser.isNotEmpty) return nestedUser;
     if (userData.isNotEmpty) return userData;
     throw const FormatException('Thông tin người dùng trả về không hợp lệ.');
+  }
+
+  // TODO(API): POST /user/verify-email/ — confirm the verification payload.
+  Future<void> verifyEmail({
+    required String email,
+    required String code,
+  }) async {
+    await _api.postData(
+      'user/verify-email/',
+      data: {'email': email, 'code': code},
+    );
+  }
+
+  // TODO(API): POST /user/verification/resend/ — confirm the resend contract.
+  Future<void> resendVerificationCode({required String email}) async {
+    await _api.postData(
+      'user/verification/resend/',
+      data: {'email': email},
+    );
+  }
+
+  // TODO(API): PUT /user/ — confirm editable profile fields.
+  Future<void> updateProfile({
+    required String name,
+    String? email,
+    String? avatarUrl,
+  }) async {
+    await _api.putData(
+      'user/',
+      data: {
+        'name': name,
+        if (email != null) 'email': email,
+        if (avatarUrl != null) 'avatarUrl': avatarUrl,
+      },
+    );
+  }
+
+  // TODO(API): PUT /user/password/ — confirm password-change contract.
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    await _api.putData(
+      'user/password/',
+      data: {
+        'currentPassword': currentPassword,
+        'newPassword': newPassword,
+      },
+    );
+  }
+
+  // TODO(API): DELETE /user/ — confirm account-deletion contract.
+  Future<void> deleteAccount() async {
+    await _api.deleteData('user/');
+    await logout();
   }
 
   Future<String?> readToken() => _storage.read(key: ApiClient.accessTokenKey);

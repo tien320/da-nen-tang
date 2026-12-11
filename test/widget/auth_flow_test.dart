@@ -38,35 +38,23 @@ void main() {
     );
   }
 
-  testWidgets('guest can open the app without backend login', (tester) async {
+  testWidgets('guest sees login and cannot enter preview mode', (tester) async {
     await tester.pumpWidget(createApp());
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Xem thử không cần đăng nhập'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Thịt gà'), findsOneWidget);
-    expect(find.text('Chế độ xem thử · Dữ liệu mẫu, chưa đồng bộ với máy chủ'),
-        findsOneWidget);
+    expect(find.text('Đăng nhập'), findsOneWidget);
+    expect(find.text('Xem thử không cần đăng nhập'), findsNothing);
   });
 
-  testWidgets('registration flow opens the grocery demo', (tester) async {
+  testWidgets('registration form no longer offers a demo account',
+      (tester) async {
     await tester.pumpWidget(createApp());
     await tester.pumpAndSettle();
     await tester.tap(find.text('Đăng ký'));
     await tester.pumpAndSettle();
 
     expect(find.byType(RegisterScreen), findsOneWidget);
-    final fields = find.byType(TextFormField);
-    await tester.enterText(fields.at(0), 'Nguyễn An');
-    await tester.enterText(fields.at(1), 'an@example.com');
-    await tester.enterText(fields.at(2), 'secret123');
-    await tester.enterText(fields.at(3), 'secret123');
-    await tester.ensureVisible(find.text('Tạo tài khoản & xem thử'));
-    await tester.tap(find.text('Tạo tài khoản & xem thử'));
-    await tester.pumpAndSettle();
-
-    expect(auth.displayName, 'Nguyễn An');
-    expect(find.text('Thịt gà'), findsOneWidget);
+    expect(find.text('Đăng ký'), findsWidgets);
+    expect(find.text('Tạo tài khoản & xem thử'), findsNothing);
   });
 }

@@ -7,6 +7,8 @@ abstract final class AppColors {
   static const blueLight = Color(0xFFEBF2FF);
   static const yellow = Color(0xFFFFB938);
   static const yellowLight = Color(0xFFFFF5DD);
+  static const orange = Color(0xFFF08A24);
+  static const orangeLight = Color(0xFFFFF0DD);
   static const red = Color(0xFFE56868);
   static const redLight = Color(0xFFFFEEEE);
   static const ink = Color(0xFF1D2939);

@@ -54,7 +54,10 @@ class FoodCatalog {
             map['categoryList'],
       ),
       units: _optionList(
-        map['units'] ?? map['measurementUnits'] ?? map['commonUnits'] ?? map['unitList'],
+        map['units'] ??
+            map['measurementUnits'] ??
+            map['commonUnits'] ??
+            map['unitList'],
       ),
     );
   }
@@ -68,6 +71,8 @@ class FridgeItem {
     required this.location,
     this.expiryDate,
     this.unit = '',
+    this.category = '',
+    this.notes = '',
   });
 
   final String id;
@@ -76,6 +81,8 @@ class FridgeItem {
   final String location;
   final DateTime? expiryDate;
   final String unit;
+  final String category;
+  final String notes;
 
   bool get isExpired {
     if (expiryDate == null) return false;
@@ -106,6 +113,9 @@ class FridgeItem {
         json['expiryDate'] ?? json['expirationDate'] ?? json['expiry'],
       ),
       unit: _optionName(json['unitName'] ?? json['unit']),
+      category: _optionName(
+          json['categoryName'] ?? json['category'] ?? food['category']),
+      notes: _string(json['notes'] ?? json['note']),
     );
   }
 }
@@ -140,12 +150,14 @@ class ShoppingList {
     required this.id,
     required this.name,
     this.assignedTo = '',
+    this.dateLabel = '',
     this.tasks = const [],
   });
 
   final String id;
   final String name;
   final String assignedTo;
+  final String dateLabel;
   final List<ShoppingTask> tasks;
 
   factory ShoppingList.fromJson(Map<String, dynamic> json) {
@@ -154,6 +166,8 @@ class ShoppingList {
       name: _string(json['name'] ?? json['listName'],
           fallback: 'Danh sách đi chợ'),
       assignedTo: _string(json['assignedTo'] ?? json['assignee']),
+      dateLabel:
+          _string(json['date'] ?? json['shoppingDate'] ?? json['createdAt']),
       tasks: _records(json['tasks']).map(ShoppingTask.fromJson).toList(),
     );
   }
@@ -204,8 +218,7 @@ class Recipe {
   factory Recipe.fromJson(Map<String, dynamic> json) {
     return Recipe(
       id: _string(json['id'] ?? json['recipeId'] ?? json['recipe_id']),
-      name: _string(json['name'] ?? json['recipeName'],
-          fallback: 'Công thức'),
+      name: _string(json['name'] ?? json['recipeName'], fallback: 'Công thức'),
       description: _string(json['description'] ?? json['summary']),
       duration: _string(json['duration'] ?? json['cookingTime']),
     );
@@ -252,7 +265,10 @@ String _string(dynamic value, {String fallback = ''}) {
 String _optionName(dynamic value) {
   if (value is Map) {
     return _string(
-      value['name'] ?? value['categoryName'] ?? value['unitName'] ?? value['label'],
+      value['name'] ??
+          value['categoryName'] ??
+          value['unitName'] ??
+          value['label'],
     );
   }
   return _string(value);
@@ -260,10 +276,7 @@ String _optionName(dynamic value) {
 
 List<String> _optionList(dynamic value) {
   if (value is! List) return const [];
-  return value
-      .map(_optionName)
-      .where((option) => option.isNotEmpty)
-      .toList();
+  return value.map(_optionName).where((option) => option.isNotEmpty).toList();
 }
 
 DateTime? _dateTime(dynamic value) {

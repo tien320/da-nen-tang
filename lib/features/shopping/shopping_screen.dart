@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../app/theme/app_theme.dart';
+import '../auth/state/auth_provider.dart';
 import '../../features/grocery/data/grocery_models.dart';
 import '../../features/grocery/state/grocery_provider.dart';
 import '../../shared/widgets/app_components.dart';
@@ -15,11 +16,13 @@ class ShoppingScreen extends StatefulWidget {
 
 class _ShoppingScreenState extends State<ShoppingScreen> {
   String? _selectedListId;
+  final Set<String> _locallyCompletedTaskIds = {};
 
   @override
   Widget build(BuildContext context) {
     return Consumer<GroceryProvider>(
       builder: (context, grocery, _) {
+        final canManage = context.watch<AuthProvider>().isGroupLeader;
         final lists = grocery.shoppingLists;
         final selectedList = lists.isEmpty
             ? null
@@ -27,6 +30,14 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                 (list) => list.id == _selectedListId,
                 orElse: () => lists.first,
               );
+        final completedCount = selectedList?.tasks
+                .where(
+                  (task) =>
+                      task.completed ||
+                      _locallyCompletedTaskIds.contains(task.id),
+                )
+                .length ??
+            0;
 
         return RefreshIndicator(
           onRefresh: grocery.loadShopping,
@@ -45,23 +56,24 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                         const SizedBox(height: 4),
                         const Text(
                           'Lên danh sách và phân công mua sắm',
-                          style: TextStyle(
-                              color: AppColors.muted, fontSize: 12),
+                          style:
+                              TextStyle(color: AppColors.muted, fontSize: 12),
                         ),
                       ],
                     ),
                   ),
-                  IconButton.filled(
-                    tooltip: 'Tạo danh sách',
-                    onPressed: grocery.creatingShoppingList
-                        ? null
-                        : () => _createList(context, grocery),
-                    style: IconButton.styleFrom(
-                      backgroundColor: AppColors.green,
-                      foregroundColor: Colors.white,
+                  if (canManage)
+                    IconButton.filled(
+                      tooltip: 'Tạo danh sách',
+                      onPressed: grocery.creatingShoppingList
+                          ? null
+                          : () => _createList(context, grocery),
+                      style: IconButton.styleFrom(
+                        backgroundColor: AppColors.green,
+                        foregroundColor: Colors.white,
+                      ),
+                      icon: const Icon(Icons.playlist_add_rounded),
                     ),
-                    icon: const Icon(Icons.playlist_add_rounded),
-                  ),
                 ],
               ),
               const SizedBox(height: 18),
@@ -76,22 +88,23 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                   onRetry: grocery.loadShopping,
                 )
               else if (selectedList == null)
-                _EmptyShopping(onCreate: () => _createList(context, grocery))
+                _EmptyShopping(
+                    onCreate:
+                        canManage ? () => _createList(context, grocery) : null)
               else ...[
                 SurfaceCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text('Danh sách đang xem',
-                          style: TextStyle(
-                              color: AppColors.muted, fontSize: 11)),
+                          style:
+                              TextStyle(color: AppColors.muted, fontSize: 11)),
                       const SizedBox(height: 8),
                       DropdownButtonFormField<String>(
                         initialValue: selectedList.id,
                         isExpanded: true,
                         decoration: const InputDecoration(
-                          prefixIcon:
-                              Icon(Icons.shopping_basket_outlined),
+                          prefixIcon: Icon(Icons.shopping_basket_outlined),
                         ),
                         items: lists
                             .map((list) => DropdownMenuItem(
@@ -118,6 +131,26 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                           ],
                         ),
                       ],
+                      if (selectedList.dateLabel.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Text('Ngày: ${selectedList.dateLabel}'),
+                      ],
+                      const SizedBox(height: 6),
+                      Text(
+                          '$completedCount / ${selectedList.tasks.length} món đã mua'),
+                      if (canManage)
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton.icon(
+                            onPressed: grocery.deletingShoppingList
+                                ? null
+                                : () =>
+                                    _deleteList(context, grocery, selectedList),
+                            icon: const Icon(Icons.delete_outline,
+                                color: AppColors.red),
+                            label: const Text('Xóa danh sách'),
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -127,30 +160,32 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                     Expanded(
                       child: SectionHeading(
                         title: 'Mặt hàng',
-                        actionLabel: '${selectedList.tasks.length}',
+                        actionLabel:
+                            '$completedCount / ${selectedList.tasks.length} đã mua',
                       ),
                     ),
                     const SizedBox(width: 8),
-                    FilledButton.icon(
-                      onPressed: grocery.addingShoppingTask
-                          ? null
-                          : () => _addTask(context, grocery, selectedList),
-                      icon: grocery.addingShoppingTask
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(
-                                  strokeWidth: 2, color: Colors.white),
-                            )
-                          : const Icon(Icons.add_rounded, size: 18),
-                      label: Text(grocery.addingShoppingTask
-                          ? 'Đang thêm'
-                          : 'Thêm món'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.green,
-                        foregroundColor: Colors.white,
+                    if (canManage)
+                      FilledButton.icon(
+                        onPressed: grocery.addingShoppingTask
+                            ? null
+                            : () => _addTask(context, grocery, selectedList),
+                        icon: grocery.addingShoppingTask
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                    strokeWidth: 2, color: Colors.white),
+                              )
+                            : const Icon(Icons.add_rounded, size: 18),
+                        label: Text(grocery.addingShoppingTask
+                            ? 'Đang thêm'
+                            : 'Thêm món'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.green,
+                          foregroundColor: Colors.white,
+                        ),
                       ),
-                    ),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -164,7 +199,21 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                         for (var index = 0;
                             index < selectedList.tasks.length;
                             index++) ...[
-                          _TaskTile(task: selectedList.tasks[index]),
+                          _TaskTile(
+                            task: selectedList.tasks[index],
+                            completed: selectedList.tasks[index].completed ||
+                                _locallyCompletedTaskIds
+                                    .contains(selectedList.tasks[index].id),
+                            onChanged: (value) => setState(() {
+                              if (value) {
+                                _locallyCompletedTaskIds
+                                    .add(selectedList.tasks[index].id);
+                              } else {
+                                _locallyCompletedTaskIds
+                                    .remove(selectedList.tasks[index].id);
+                              }
+                            }),
+                          ),
                           if (index < selectedList.tasks.length - 1)
                             const Divider(height: 1),
                         ],
@@ -190,6 +239,35 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
         );
       },
     );
+  }
+
+  Future<void> _deleteList(
+    BuildContext context,
+    GroceryProvider grocery,
+    ShoppingList list,
+  ) async {
+    final shouldDelete = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Xóa danh sách?'),
+        content: Text('Bạn có chắc muốn xóa "${list.name}" không?'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Hủy')),
+          FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Xóa')),
+        ],
+      ),
+    );
+    if (shouldDelete != true || !context.mounted) return;
+    try {
+      await grocery.deleteShoppingList(list.id);
+      if (context.mounted) setState(() => _selectedListId = null);
+    } catch (error) {
+      if (context.mounted) _showMessage(context, _errorMessage(error));
+    }
   }
 
   Future<void> _addTask(
@@ -226,8 +304,8 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                     style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 6),
                 Text(list.name,
-                    style: const TextStyle(
-                        color: AppColors.muted, fontSize: 12)),
+                    style:
+                        const TextStyle(color: AppColors.muted, fontSize: 12)),
                 const SizedBox(height: 18),
                 TextFormField(
                   controller: foodController,
@@ -309,7 +387,24 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
   ) async {
     final formKey = GlobalKey<FormState>();
     final nameController = TextEditingController();
-    final assigneeController = TextEditingController();
+    final auth = context.read<AuthProvider>();
+    final rawMembers = auth.group['members'];
+    final assignees = <String>[
+      auth.displayName,
+      if (rawMembers is List)
+        ...rawMembers.map((member) {
+          if (member is Map) {
+            return (member['username'] ??
+                    member['name'] ??
+                    member['email'] ??
+                    '')
+                .toString();
+          }
+          return member.toString();
+        }).where((name) => name.isNotEmpty && name != auth.displayName),
+    ];
+    var assignee = assignees.first;
+    var shoppingDate = DateTime.now();
     var submitting = false;
     await showModalBottomSheet<void>(
       context: context,
@@ -346,12 +441,33 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                       : null,
                 ),
                 const SizedBox(height: 12),
-                TextField(
-                  controller: assigneeController,
+                DropdownButtonFormField<String>(
+                  initialValue: assignee,
                   decoration: const InputDecoration(
-                    labelText: 'Phân công cho (không bắt buộc)',
+                    labelText: 'Người được giao',
                     prefixIcon: Icon(Icons.person_outline_rounded),
                   ),
+                  items: assignees
+                      .map((name) =>
+                          DropdownMenuItem(value: name, child: Text(name)))
+                      .toList(),
+                  onChanged: (value) =>
+                      setSheetState(() => assignee = value ?? assignee),
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final picked = await showDatePicker(
+                      context: context,
+                      initialDate: shoppingDate,
+                      firstDate: DateTime.now(),
+                      lastDate: DateTime.now().add(const Duration(days: 365)),
+                    );
+                    if (picked != null)
+                      setSheetState(() => shoppingDate = picked);
+                  },
+                  icon: const Icon(Icons.calendar_month_outlined),
+                  label: Text('Ngày: ${_formatShoppingDate(shoppingDate)}'),
                 ),
                 const SizedBox(height: 18),
                 ElevatedButton(
@@ -363,7 +479,8 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                           try {
                             await grocery.createShoppingList(
                               name: nameController.text.trim(),
-                              assignedTo: assigneeController.text.trim(),
+                              assignedTo: assignee,
+                              date: _formatShoppingDateIso(shoppingDate),
                             );
                             if (sheetContext.mounted) {
                               Navigator.of(sheetContext).pop();
@@ -397,14 +514,16 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
       ),
     );
     nameController.dispose();
-    assigneeController.dispose();
   }
 }
 
 class _TaskTile extends StatelessWidget {
-  const _TaskTile({required this.task});
+  const _TaskTile(
+      {required this.task, required this.completed, required this.onChanged});
 
   final ShoppingTask task;
+  final bool completed;
+  final ValueChanged<bool> onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -412,22 +531,18 @@ class _TaskTile extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 13),
       child: Row(
         children: [
-          Icon(
-            task.completed
-                ? Icons.check_circle_rounded
-                : Icons.radio_button_unchecked_rounded,
-            color: task.completed ? AppColors.green : AppColors.muted,
-            size: 21,
-          ),
-          const SizedBox(width: 12),
+          Checkbox(
+              value: completed,
+              onChanged: (value) => onChanged(value ?? false)),
+          const SizedBox(width: 4),
           Expanded(
             child: Text(
               task.name,
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
-                decoration: task.completed ? TextDecoration.lineThrough : null,
-                color: task.completed ? AppColors.muted : AppColors.ink,
+                decoration: completed ? TextDecoration.lineThrough : null,
+                color: completed ? AppColors.muted : AppColors.ink,
               ),
             ),
           ),
@@ -442,10 +557,16 @@ class _TaskTile extends StatelessWidget {
   }
 }
 
+String _formatShoppingDate(DateTime date) =>
+    '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
+
+String _formatShoppingDateIso(DateTime date) =>
+    '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+
 class _EmptyShopping extends StatelessWidget {
   const _EmptyShopping({required this.onCreate});
 
-  final VoidCallback onCreate;
+  final VoidCallback? onCreate;
 
   @override
   Widget build(BuildContext context) {
@@ -464,11 +585,12 @@ class _EmptyShopping extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: TextStyle(color: AppColors.muted, fontSize: 12)),
             const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: onCreate,
-              icon: const Icon(Icons.add_rounded),
-              label: const Text('Tạo danh sách'),
-            ),
+            if (onCreate != null)
+              OutlinedButton.icon(
+                onPressed: onCreate,
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('Tạo danh sách'),
+              ),
           ],
         ),
       ),
