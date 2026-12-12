@@ -46,3 +46,12 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Local services and Firebase configuration
+node_modules/
+server/data/
+.env
+*.sqlite*
+service-account*.json
+google-services.json
+GoogleService-Info.plist

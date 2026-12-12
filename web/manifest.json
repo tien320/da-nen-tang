@@ -1,11 +1,11 @@
 {
-    "name": "smart_grocery",
-    "short_name": "smart_grocery",
+    "name": "Đi chợ tiện lợi",
+    "short_name": "Đi chợ",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#204f40",
+    "theme_color": "#204f40",
+    "description": "Danh sách mua sắm và tủ lạnh gia đình.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

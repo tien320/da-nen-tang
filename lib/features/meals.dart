@@ -1,0 +1,462 @@
+import 'package:flutter/material.dart';
+
+import '../api.dart';
+import 'common.dart';
+
+class MealsPage extends StatefulWidget {
+  const MealsPage({super.key, required this.api});
+  final Api api;
+  @override
+  State<MealsPage> createState() => _MealsPageState();
+}
+
+class _MealsPageState extends LoadedPage<MealsPage, List<List<RowData>>> {
+  DateTime day = DateTime.now();
+  bool cookbook = false;
+  bool suggestions = false;
+  String search = '';
+  Api get api => widget.api;
+  @override
+  Future<List<List<RowData>>> fetch() => Future.wait(
+    [
+      'meal',
+      'recipe',
+      'recipe/suggestions',
+      'food',
+    ].map((p) async => rows(await api.get(p))),
+  );
+  Future<void> plan(
+    List<RowData> foods, {
+    RowData? original,
+    String? foodName,
+    String? slot,
+  }) async {
+    final options = names(foods);
+    if (options.isEmpty) {
+      message(
+        context,
+        'Thêm nguyên liệu trong Tủ lạnh → Thực phẩm để lên lịch bữa ăn.',
+      );
+      return;
+    }
+    final item = original ?? {};
+    final changed = await editEntry(
+      context,
+      original == null ? 'Lên lịch bữa ăn' : 'Sửa lịch bữa ăn',
+      [
+        EntryField(
+          'timestamp',
+          'Ngày ăn',
+          type: FieldType.day,
+          value: original == null ? isoDay(day) : str(item, 'timestamp'),
+        ),
+        EntryField(
+          'name',
+          'Bữa ăn',
+          type: FieldType.select,
+          options: const ['sáng', 'trưa', 'tối'],
+          value: slot ?? item['name'] ?? 'tối',
+        ),
+        EntryField(
+          'foodName',
+          'Món ăn hoặc thực phẩm',
+          type: FieldType.select,
+          options: options,
+          value: foodName ?? str(item, 'foodName'),
+        ),
+      ],
+      (v) async {
+        if (original == null) {
+          await api.post('meal', v);
+        } else {
+          await api.put('meal', {
+            'planId': item['id'],
+            'newFoodName': v['foodName'],
+            'newName': v['name'],
+            'newTimestamp': v['timestamp'],
+          });
+        }
+        day = DateTime.parse(v['timestamp']);
+      },
+    );
+    if (changed) {
+      if (mounted) setState(() => cookbook = false);
+      reload();
+    }
+  }
+
+  Future<void> recipeForm(List<RowData> foods, [RowData? original]) async {
+    final options = names(foods);
+    if (options.isEmpty) {
+      message(
+        context,
+        'Thêm nguyên liệu trong Tủ lạnh → Thực phẩm để viết công thức.',
+      );
+      return;
+    }
+    final item = original ?? {};
+    final changed = await editEntry(
+      context,
+      original == null ? 'Viết công thức' : 'Sửa công thức',
+      [
+        EntryField('name', 'Tên công thức', value: str(item, 'name')),
+        EntryField(
+          'foodName',
+          'Nguyên liệu chính',
+          type: FieldType.select,
+          options: options,
+          value: str(item, 'foodName'),
+        ),
+        EntryField(
+          'ingredients',
+          'Nguyên liệu khác',
+          type: FieldType.multiple,
+          options: options,
+          initialChoices: List<String>.from(item['ingredients'] ?? [])
+            ..remove(item['foodName']),
+        ),
+        EntryField(
+          'description',
+          'Mô tả món ăn',
+          value: str(item, 'description'),
+        ),
+        EntryField(
+          'htmlContent',
+          'Cách thực hiện',
+          type: FieldType.paragraph,
+          value: str(item, 'htmlContent'),
+        ),
+      ],
+      (v) async {
+        final ingredients = {
+          v['foodName'],
+          ...v['ingredients'] as List<String>,
+        }.toList();
+        if (original == null) {
+          await api.post('recipe', {...v, 'ingredients': ingredients});
+        } else {
+          await api.put('recipe', {
+            'recipeId': item['id'],
+            'newName': v['name'],
+            'newFoodName': v['foodName'],
+            'newDescription': v['description'],
+            'newHtmlContent': v['htmlContent'],
+            'newIngredients': ingredients,
+          });
+        }
+      },
+    );
+    if (changed) reload();
+  }
+
+  Future<void> remove(RowData item, bool recipe) async {
+    if (await confirmDelete(context, str(item, recipe ? 'name' : 'foodName')) &&
+        mounted) {
+      await change(
+        () => api.delete(recipe ? 'recipe' : 'meal', {
+          if (recipe) 'recipeId': item['id'] else 'planId': item['id'],
+        }),
+      );
+    }
+  }
+
+  Future<void> pickDay() async {
+    final d = await showDatePicker(
+      context: context,
+      initialDate: day,
+      firstDate: DateTime(1900),
+      lastDate: DateTime(2200),
+    );
+    if (d != null && mounted) setState(() => day = d);
+  }
+
+  Widget week(List<RowData> meals) {
+    final monday = DateTime(day.year, day.month, day.day - (day.weekday - 1));
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                IconButton(
+                  tooltip: 'Tuần trước',
+                  onPressed: () => setState(
+                    () => day = DateTime(day.year, day.month, day.day - 7),
+                  ),
+                  icon: const Icon(Icons.chevron_left),
+                ),
+                Expanded(
+                  child: TextButton.icon(
+                    onPressed: pickDay,
+                    icon: const Icon(Icons.calendar_month_outlined, size: 18),
+                    label: Text('Tháng ${day.month}, ${day.year}'),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Tuần sau',
+                  onPressed: () => setState(
+                    () => day = DateTime(day.year, day.month, day.day + 7),
+                  ),
+                  icon: const Icon(Icons.chevron_right),
+                ),
+              ],
+            ),
+            Row(
+              children: List.generate(7, (index) {
+                final d = DateTime(
+                  monday.year,
+                  monday.month,
+                  monday.day + index,
+                );
+                final selected = isoDay(d) == isoDay(day);
+                final any = meals.any((m) => m['timestamp'] == isoDay(d));
+                return Expanded(
+                  child: Semantics(
+                    button: true,
+                    selected: selected,
+                    label: shortDate(isoDay(d)),
+                    child: InkWell(
+                      onTap: () => setState(() => day = d),
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 7),
+                        decoration: BoxDecoration(
+                          color: selected ? scheme.primary : null,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Column(
+                          children: [
+                            Text(
+                              index == 6 ? 'CN' : 'T${index + 2}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: selected
+                                    ? scheme.onPrimary
+                                    : scheme.onSurfaceVariant,
+                              ),
+                            ),
+                            Text(
+                              '${d.day}',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: selected
+                                    ? scheme.onPrimary
+                                    : scheme.onSurface,
+                              ),
+                            ),
+                            SizedBox(
+                              height: 7,
+                              child: any
+                                  ? Icon(
+                                      Icons.circle,
+                                      size: 5,
+                                      color: selected
+                                          ? scheme.onPrimary
+                                          : scheme.primary,
+                                    )
+                                  : null,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget schedule(List<RowData> meals, List<RowData> foods) {
+    final today = meals.where((m) => m['timestamp'] == isoDay(day));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        week(meals),
+        SectionTitle(
+          'Bữa ăn ngày ${shortDate(isoDay(day))}',
+          count: today.length,
+        ),
+        for (final slot in ['sáng', 'trưa', 'tối'])
+          Card(
+            margin: const EdgeInsets.only(bottom: 10),
+            child: Column(
+              children: [
+                ListTile(
+                  leading: Icon(
+                    {
+                      'sáng': Icons.wb_twilight_outlined,
+                      'trưa': Icons.wb_sunny_outlined,
+                      'tối': Icons.nights_stay_outlined,
+                    }[slot],
+                  ),
+                  title: Text(
+                    'Bữa $slot',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  trailing: IconButton(
+                    tooltip: 'Thêm món bữa $slot',
+                    onPressed: () => plan(foods, slot: slot),
+                    icon: const Icon(Icons.add),
+                  ),
+                  subtitle: today.any((m) => m['name'] == slot)
+                      ? null
+                      : const Text('Chưa lên món'),
+                ),
+                for (final item in today.where((m) => m['name'] == slot))
+                  ListTile(
+                    dense: true,
+                    contentPadding: const EdgeInsets.only(left: 58, right: 8),
+                    title: Text(str(item, 'foodName')),
+                    trailing: RowMenu(
+                      edit: () => plan(foods, original: item),
+                      remove: () => remove(item, false),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget recipes(List<RowData> records, List<RowData> foods) {
+    final items = records
+        .where(
+          (r) => [
+            str(r, 'name'),
+            str(r, 'foodName'),
+            ...(r['ingredients'] as List? ?? []).map((x) => x.toString()),
+          ].join(' ').toLowerCase().contains(search.toLowerCase()),
+        )
+        .toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SearchBox(
+          'Tìm tên món hoặc nguyên liệu',
+          (s) => setState(() => search = s),
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilterChip(
+            label: const Text('Gợi ý từ tủ lạnh'),
+            avatar: const Icon(Icons.kitchen_outlined, size: 16),
+            selected: suggestions,
+            onSelected: (v) => setState(() => suggestions = v),
+          ),
+        ),
+        SectionTitle(
+          suggestions ? 'Món có sẵn nguyên liệu' : 'Sổ công thức',
+          count: items.length,
+        ),
+        if (items.isEmpty)
+          EmptyPanel(
+            icon: Icons.menu_book_outlined,
+            title: suggestions
+                ? 'Chưa có công thức phù hợp'
+                : 'Chưa tìm thấy công thức',
+            detail: suggestions
+                ? 'Gợi ý xuất hiện khi nguyên liệu trong tủ khớp với một công thức.'
+                : null,
+          ),
+        for (final r in items)
+          Card(
+            child: ExpansionTile(
+              key: PageStorageKey('recipe-${r['id']}'),
+              shape: const Border(),
+              collapsedShape: const Border(),
+              title: Text(
+                str(r, 'name'),
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              leading: const Icon(Icons.menu_book_outlined),
+              subtitle: Text(
+                '${r['availableCount']} / ${r['ingredientCount']} nguyên liệu có sẵn',
+              ),
+              childrenPadding: const EdgeInsets.fromLTRB(16, 0, 12, 8),
+              expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(str(r, 'description')),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  children: [
+                    for (final s in r['ingredients'] ?? [])
+                      Chip(label: Text(s.toString())),
+                  ],
+                ),
+                const SectionTitle('Cách thực hiện'),
+                SelectableText(str(r, 'htmlContent')),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          onPressed: () =>
+                              plan(foods, foodName: str(r, 'foodName')),
+                          icon: const Icon(Icons.event_available_outlined),
+                          label: const Text('Lên lịch nguyên liệu chính'),
+                        ),
+                      ),
+                    ),
+                    RowMenu(
+                      edit: () => recipeForm(foods, r),
+                      remove: () => remove(r, true),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => FeatureBody(
+    'Bữa ăn',
+    children: [
+      ready((bundle) {
+        final [meals, all, suggested, foods] = bundle;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              alignment: WrapAlignment.spaceBetween,
+              children: [
+                SegmentedButton<bool>(
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(value: false, label: Text('Lịch ăn')),
+                    ButtonSegment(value: true, label: Text('Công thức')),
+                  ],
+                  selected: {cookbook},
+                  onSelectionChanged: (v) => setState(() => cookbook = v.first),
+                ),
+                FilledButton.icon(
+                  onPressed: () => cookbook ? recipeForm(foods) : plan(foods),
+                  icon: const Icon(Icons.add),
+                  label: Text(cookbook ? 'Viết công thức' : 'Lên lịch'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            cookbook
+                ? recipes(suggestions ? suggested : all, foods)
+                : schedule(meals, foods),
+          ],
+        );
+      }),
+    ],
+  );
+}

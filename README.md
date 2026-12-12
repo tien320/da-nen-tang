@@ -1,231 +1,112 @@
-# Đi chợ thông minh (Smart Grocery)
+# Đi chợ tiện lợi
 
-Frontend Flutter/Dart cho đồ án IT4788. Ứng dụng dùng Provider, Dio và
-`flutter_secure_storage`; access token được lưu cục bộ an toàn và tự gắn vào
-header `Authorization: Bearer ...` cho các request cần đăng nhập.
+Ứng dụng IT4788 giúp các thành viên gia đình chia nhau đi chợ, quản lý thực phẩm trong tủ lạnh và lên thực đơn. Nhánh `dicho` chứa ứng dụng Flutter và API Node.js viết lại từ đầu. API lưu dữ liệu vào SQLite trên máy chạy server.
 
-## Cấu trúc repo
+## Chạy trên máy
+
+Dùng Flutter 3.47 với Dart 3.13.7 trở lên và Node.js 24 LTS. Mở hai terminal từ thư mục chứa README này.
+
+**Terminal 1** chạy API.
+
+```powershell
+cd server
+npm ci
+npm start
+```
+
+**Terminal 2** chạy ứng dụng web.
+
+```powershell
+flutter pub get
+flutter run -d edge
+```
+
+Trên máy có Chrome, dùng `flutter run -d chrome`. API mặc định chạy tại `http://127.0.0.1:3000/it4788/`. Dữ liệu được tạo trong `server/data/dicho.sqlite` ở lần chạy đầu. Có thể kiểm tra máy chủ bằng cách mở `/it4788/health`.
+
+### Dùng thử lần đầu
+
+1. Chọn **Đăng ký**, nhập họ tên, tên đăng nhập, email và mật khẩu. Trong chế độ phát triển trên máy cá nhân, màn hình xác minh hiển thị mã dùng thử. Nhập mã rồi đăng nhập.
+2. Vào **Gia đình & tài khoản** và chọn **Tạo nhóm gia đình**. Để chia sẻ, thêm tên đăng nhập của người thân đã đăng ký và xác minh. Người vừa được thêm có thể dùng nút cập nhật để thấy nhóm.
+3. Vào **Tủ lạnh → Thực phẩm** để tạo nguyên liệu, chọn danh mục và đơn vị. Dùng nguyên liệu đó khi thêm món cần mua, nhập tủ lạnh, lưu công thức hoặc lập thực đơn.
+4. Đánh dấu món đã mua trong danh sách đi chợ. Khi dùng thực phẩm trong tủ lạnh, ghi nhận số lượng đã dùng. **Báo cáo** tổng hợp hai loại hoạt động trong khoảng ngày đã chọn.
+
+### Chạy trên điện thoại
+
+Android Emulator kết nối tới `10.0.2.2:3000` theo mặc định. Với iOS Simulator, ứng dụng dùng `127.0.0.1:3000`. Chạy `flutter devices` rồi dùng `flutter run -d <device-id>`. Để build iOS cần macOS và Xcode.
+
+Với điện thoại thật, chạy server trên cùng mạng và truyền địa chỉ API của máy tính. Ví dụ cho Android debug trong mạng phát triển riêng, đặt các biến sau ở terminal chạy server.
+
+```powershell
+$env:HOST = "0.0.0.0"
+$env:LOCAL_VERIFICATION = "1"
+npm start
+```
+
+Ở thư mục Flutter, thay địa chỉ mẫu bằng IP của máy tính và tên thiết bị bằng ID từ `flutter devices`.
+
+```powershell
+flutter run -d <device-id> --dart-define=API_BASE_URL=http://192.168.1.12:3000/it4788
+```
+
+Bản phát hành dùng API HTTPS. Khi phục vụ web từ domain riêng, đặt `CORS_ORIGINS` ở server và truyền `API_BASE_URL` khi build Flutter.
+
+## Tài khoản quản trị và email
+
+Đăng ký và xác minh tài khoản trước. Trong thư mục `server`, cấp quyền cho tài khoản đã chọn rồi mở lại ứng dụng.
+
+```powershell
+npm run admin -- tenban@example.com
+```
+
+Mục **Quản trị** cho phép khóa hoặc mở tài khoản, quản lý danh mục, đơn vị và xem nhật ký. Các API quản trị kiểm tra quyền trên máy chủ.
+
+Để gửi mã xác minh qua email, sao chép `server/.env.example` thành `server/.env`, điền `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` và khởi động lại server. Khi triển khai, đặt `NODE_ENV=production`, cấu hình SMTP và dùng HTTPS.
+
+## Nhắc hạn dùng
+
+Mục **Hôm nay** lấy các thực phẩm từ hôm nay đến ba ngày tới. Để nhận thông báo trên Android hoặc iOS khi ứng dụng ở nền, cấu hình thêm Firebase Cloud Messaging cho app `vn.it4788.dicho`.
+
+1. Đặt `google-services.json` vào `android/app/`. Với iOS, thêm `GoogleService-Info.plist` vào target Runner trong Xcode, bật Push Notifications và cấu hình khóa APNs trong Firebase.
+2. Trên máy chủ, đặt `GOOGLE_APPLICATION_CREDENTIALS` trỏ tới tệp tài khoản dịch vụ của dự án Firebase rồi khởi động lại. Server kiểm tra khi khởi động và mỗi 15 phút. Mỗi thiết bị nhận một lần cho từng mục và ngày hết hạn.
+3. Chạy ứng dụng di động với `--dart-define=ENABLE_PUSH=true` và bật **Thông báo thực phẩm sắp hết hạn** trong mục tài khoản.
+
+Hướng dẫn cấu hình nền tảng và dịch vụ gửi tin có tại [Firebase cho Flutter](https://firebase.google.com/docs/cloud-messaging/flutter/get-started) và [FCM HTTP v1](https://firebase.google.com/docs/cloud-messaging/send/v1-api).
+
+## Kiểm thử và build
+
+```powershell
+flutter analyze
+flutter test
+flutter build web
+npm --prefix server test
+```
+
+Kiểm thử backend tự tạo dữ liệu riêng, chạy API HTTP trên cổng tạm và mở lại tệp SQLite để kiểm tra lưu trữ. Kiểm thử nhắc hạn dùng sử dụng bộ gửi thay thế để kiểm tra thử lại và chống gửi trùng.
+
+## Bố cục mã nguồn
 
 | Thư mục | Nội dung |
 | --- | --- |
-| `/` (gốc) | App Flutter (Provider, Dio, `flutter_secure_storage`) |
-| [`server/`](server/README.md) | Backend Node.js 22 + Express 5 + PostgreSQL, mọi API dưới `/it4788`. Danh sách API và bảng mã: [`server/docs/api.md`](server/docs/api.md) |
-| `docs/` | Tài liệu, wireframe của nhóm |
+| `lib/` | Khởi động ứng dụng, phiên đăng nhập, tổng quan, gia đình, quản trị và nhận thông báo |
+| `lib/features/` | Đi chợ, tủ lạnh, danh mục thực phẩm, thực đơn, công thức và báo cáo |
+| `server/src/` | HTTP API `/it4788/`, đăng nhập, quản trị, dữ liệu SQLite và tác vụ nhắc hạn |
+| `server/src/grocery/` | Các nghiệp vụ mua sắm, lưu trữ thực phẩm và kế hoạch bữa ăn theo nhóm |
+| `test/`, `server/test/` | Kiểm thử ứng dụng và API |
 
-Có thể dùng **Xem thử không cần đăng nhập** trong app để xem các màn hình bằng dữ liệu mẫu mà không cần backend.
+## Kiểm tra bản demo trên nhánh dicho
 
-## Chạy local
+Đã thao tác giao diện web bằng Edge ở màn hình rộng 1160 px và điện thoại giả lập 360 px. Luồng kiểm tra gồm đăng ký, xác minh, tạo nhóm, tạo trứng, nhập 6 đơn vị vào tủ, dùng 2, xem tủ còn 4, xem báo cáo mua 6 và dùng 2, tạo công thức từ trứng và lập lịch bữa ăn. Hai tài khoản thử nghiệm được dùng để kiểm tra thêm thành viên và phân công danh sách.
 
-Chạy cả backend lẫn app trên một máy, không cần Supabase hay Firebase: dữ liệu nằm trong Postgres trên máy, đăng nhập
-dùng `AUTH_DRIVER=local`, ảnh lưu vào thư mục `uploads/`, thông báo chỉ in ra log. Lệnh dưới đây chạy được trên
-Windows (PowerShell), macOS và Linux; chỗ nào khác nhau có ghi rõ.
+Các trang nghiệp vụ có nút **Cập nhật dữ liệu** để lấy thay đổi do thành viên khác vừa thực hiện. Lựa chọn ngày nhập tủ mặc định là ba ngày tới và có thể sửa bằng bộ chọn ngày.
 
-### 1. Cài công cụ
+Bốn bài kiểm thử Flutter bao gồm phục hồi phiên, làm mới token đồng thời, xử lý dữ liệu phiên bị hỏng và nhập số lượng bằng dấu phẩy khi bàn phím mở ở chiều rộng 360 px. Sáu bài backend kiểm tra quyền nhóm, lưu dữ liệu qua lần khởi động lại, số liệu báo cáo và thử lại thông báo bằng bộ gửi mô phỏng.
 
-| Công cụ | Bản | Ghi chú |
-| --- | --- | --- |
-| Git | bất kỳ | |
-| Node.js | 22 | <https://nodejs.org> (bản LTS 22) hoặc `nvm install 22`. Kiểm tra: `node -v` ra `v22...` |
-| PostgreSQL | 16 (14 trở lên đều được) | Chọn **một** trong hai: cài bản Windows/macOS từ <https://www.postgresql.org/download/> (nhớ mật khẩu user `postgres`), hoặc chạy bằng Docker Desktop (bước 3) |
-| Flutter | 3.19 trở lên | Chỉ cần khi chạy app. `flutter doctor` để kiểm tra |
+Môi trường Windows hiện thiếu Android SDK và macOS/Xcode. Chưa chạy bản Android/iOS và chưa xác nhận gửi FCM tới điện thoại thật. Cần cấu hình Firebase và thiết bị phù hợp để hoàn tất kiểm tra đó.
 
-### 2. Lấy code và cài thư viện backend
+Có thể xem bản web đã build bằng terminal thứ hai sau khi chạy API theo hướng dẫn ở trên.
 
-```bash
-git clone -b be-long https://gitlab.nqtuan0192.me/nhom-4/da-nen-tang.git
-cd da-nen-tang/server
-npm install
+```powershell
+python -m http.server 8080 --bind 127.0.0.1 --directory build/web
 ```
 
-### 3. Tạo database
-
-Cách A, dùng Docker (không phải cài Postgres):
-
-```bash
-docker compose --profile local up -d db     # Postgres 16, user postgres / mật khẩu postgres, đã có sẵn DB "dicho"
-```
-
-Cách B, Postgres cài trên máy: tạo DB tên `dicho` bằng pgAdmin, hoặc
-
-```bash
-psql -U postgres -c "CREATE DATABASE dicho"
-```
-
-### 4. Tạo file `.env`
-
-```bash
-cp .env.example .env          # Windows PowerShell: Copy-Item .env.example .env
-```
-
-Mở `.env`, điền đúng một dòng (đổi `postgres:postgres` thành `postgres:<mật khẩu của bạn>` nếu dùng cách B):
-
-```bash
-DATABASE_URL=postgresql://postgres:postgres@localhost:5432/dicho
-```
-
-Các dòng khác để nguyên. Không commit file `.env`.
-
-### 5. Tạo bảng, dữ liệu mẫu và chạy server
-
-```bash
-npm run db:setup     # tạo bảng + danh mục thực phẩm, đơn vị, công thức + 3 tài khoản demo
-npm run dev          # chạy server, tự reload khi sửa code
-```
-
-Thấy `API chạy tại http://localhost:3000/it4788` là xong. Kiểm tra:
-
-- <http://localhost:3000/it4788/health> trả `{"code":"00000",...}`.
-- <http://localhost:3000/it4788/docs>: Swagger UI, gọi thử mọi API. Chạy `#1 Đăng nhập` với tài khoản demo, copy
-  `accessToken` vào nút **Authorize**.
-- Postman: import `server/docs/postman_collection.json`, chạy `#1 Đăng nhập` trước, token tự lưu.
-
-Tài khoản demo (mật khẩu `123456`):
-
-| Email | Vai trò |
-| --- | --- |
-| `demo@dicho.local` | Trưởng nhóm "Gia đình Demo", đã có đồ trong tủ lạnh, danh sách đi chợ, bữa ăn |
-| `minh@dicho.local` | Thành viên cùng nhóm |
-| `admin@dicho.local` | Quản trị viên (API `admin/`) |
-
-Đăng ký tài khoản mới: mã xác minh 6 số được in ra cửa sổ chạy server (`[auth:local] Mã xác minh cho ...`), không gửi
-mail. Muốn bỏ bước xác minh thì đặt `LOCAL_AUTO_CONFIRM=true` trong `.env`.
-
-### 6. Chạy app Flutter
-
-Mở terminal thứ hai ở thư mục gốc của repo (`da-nen-tang/`, chứa `pubspec.yaml`), để server ở bước 5 vẫn chạy:
-
-```bash
-flutter pub get
-```
-
-Repo chưa có thư mục `android/`, `ios/`. Lần đầu chạy trên Android thì tạo bằng
-`flutter create --project-name smart_grocery --platforms android .` (chỉ thêm file mới, không đụng code trong `lib/`).
-
-| Chạy trên | Lệnh | App gọi tới |
-| --- | --- | --- |
-| Chrome / Edge | `flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:3000/it4788` | máy đang chạy |
-| Android Emulator | `flutter run` | `http://10.0.2.2:3000/it4788` (mặc định, 10.0.2.2 là máy chủ của emulator) |
-| Điện thoại thật (cùng Wi-Fi) | `flutter run --dart-define=API_BASE_URL=http://<IP máy tính>:3000/it4788` | IP LAN của máy chạy server (`ipconfig` / `ifconfig`) |
-
-Đăng nhập bằng `demo@dicho.local` / `123456`.
-
-### Lỗi hay gặp
-
-| Hiện tượng | Cách sửa |
-| --- | --- |
-| `Thiếu DATABASE_URL` khi chạy server | Chưa có file `.env` hoặc chưa điền `DATABASE_URL` (bước 4) |
-| `password authentication failed for user "postgres"` | Mật khẩu trong `DATABASE_URL` sai |
-| `database "dicho" does not exist` | Chưa tạo DB (bước 3) |
-| `ECONNREFUSED 127.0.0.1:5432` | Postgres chưa chạy: mở service PostgreSQL, hoặc `docker compose --profile local up -d db` |
-| `EADDRINUSE :3000` | Cổng 3000 đang bị dùng: đặt `PORT=3001` trong `.env` (và đổi URL của app theo) |
-| App báo "Không thể kết nối máy chủ" | Server chưa chạy, hoặc sai `API_BASE_URL` (emulator phải dùng `10.0.2.2`, điện thoại phải dùng IP LAN và tường lửa Windows cho phép Node.js) |
-| Android chặn HTTP (cleartext) | Thêm `android:usesCleartextTraffic="true"` vào thẻ `<application>` trong `android/app/src/main/AndroidManifest.xml` |
-| Muốn làm lại dữ liệu từ đầu | Xóa và tạo lại DB `dicho`, rồi `npm run db:setup` |
-
-### Lệnh khác
-
-| Lệnh | Việc |
-| --- | --- |
-| `npm run dev` | Chạy server, tự reload |
-| `npm start` | Chạy server không reload |
-| `npm run db:migrate` | Áp migration mới (`npm run db:migrate -- --status` để xem) |
-| `npm run db:seed` | Seed danh mục chung (`-- --demo` thêm tài khoản demo) |
-| `npm test` | Test (vitest + supertest). Có `TEST_DATABASE_URL` thì chạy cả test tích hợp trên Postgres thật |
-| `npm run lint` | ESLint |
-| `npm run docs:export` | Ghi lại `docs/openapi.json` + `docs/postman_collection.json` |
-
-Chạy test tích hợp: tạo DB tên có chữ `test` (script xóa sạch schema của DB đó), rồi đặt
-`TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/dicho_test` và chạy `npm test`.
-
-## API hiện có
-
-- `POST /user/login/`: input `email`, `password`; sau đó `GET /user/` trả hồ sơ
-  và token access được lưu từ phản hồi đăng nhập.
-- `GET /food/`: danh mục gồm thực phẩm, nhóm danh mục và đơn vị.
-- `GET /fridge/`: danh sách; `POST /fridge/` nhận `foodId`, `foodName`,
-  `quantity`, `unit`, `expiryDate`, `storageLocation`.
-- `GET /shopping/`; `POST /shopping/` nhận `name`, `assignedTo` (có thể thêm
-  `date`) và trả `listId` hoặc `id`; `POST /shopping/task/` nhận `listId` và
-  mảng `tasks` gồm `foodName`, `quantity`.
-- `GET /meal/`; `PUT /meal/` nhận `mealName`, `date`, `mealType`.
-- `GET /recipe/`; `DELETE /recipe/` nhận `recipeId` trong request body.
-
-Các API danh sách trả mảng trực tiếp hoặc object chứa danh sách trong `data`.
-Các API thao tác trả envelope thành công; API tạo danh sách mua sắm cần trả ID
-để client chọn danh sách vừa tạo.
-
-Các request đều xử lý envelope `{ "code", "message", "data" }`. Mỗi API có mã thành công riêng theo tài liệu
-môn học (vd. `00047` đăng nhập, `00287` thêm task), nên app coi HTTP 2xx là thành công. `00006`/`00011`/`00012`
-(thiếu token, token hết hạn, token sai) là phiên không hợp lệ; các mã lỗi khác hiển thị message của server.
-
-## Endpoint cần backend xác nhận/triển khai
-
-Backend (thư mục `server/`) đã nhận các key dưới đây như bí danh của tên trường trong tài liệu API; danh sách đầy đủ ở
-[`server/docs/api.md`](server/docs/api.md).
-
-Đề bài chỉ cung cấp payload chi tiết cho `POST /shopping/task/`. Các payload
-đăng nhập, thêm thực phẩm, tạo danh sách, cập nhật bữa ăn và xóa công thức hiện
-dùng các key phổ biến như `email`, `password`, `foodId`, `foodName`, `quantity`,
-`unit`, `expiryDate`, `storageLocation`, `name`, `assignedTo`, `mealName`,
-`date`, `mealType` và `recipeId`. Các màn hình tải dữ liệu dùng thêm `GET /fridge/`,
-`GET /shopping/`, `GET /meal/`, `GET /recipe/` để hiển thị danh sách; cần xác
-nhận các route và tên field với backend trước khi tích hợp cuối.
-Các hàm repository đã được chuẩn bị theo những route đề xuất dưới đây. Backend
-cần xác nhận URL, phương thức và tên field/payload trước khi triển khai; các hàm
-có `TODO(API)` đánh dấu phần contract chưa được cung cấp:
-
-| Method | Route đề xuất | Input | Output client cần |
-| --- | --- | --- | --- |
-| `POST` | `/user/register/` | `name`, `email`, `password` | Envelope thành công |
-| `POST` | `/user/verify-email/` | `email`, `code` | Envelope thành công |
-| `POST` | `/user/verification/resend/` | `email` | Envelope thành công |
-| `PUT` | `/user/` | `name`, tùy chọn `email`, `avatarUrl` | Envelope thành công |
-| `PUT` | `/user/password/` | `currentPassword`, `newPassword` | Envelope thành công |
-| `DELETE` | `/user/` | — | Envelope thành công |
-| `GET` | `/group/` | — | Object nhóm hoặc trạng thái chưa có nhóm |
-| `POST` | `/group/` | `name` | Envelope thành công |
-| `GET` | `/group/members/` | — | Mảng `members` |
-| `POST` | `/group/members/` | `username` | Envelope thành công |
-| `DELETE` | `/group/members/{memberId}/` | — | Envelope thành công |
-| `POST` | `/food/` | `name`, `categoryId`, `unitId` | Envelope thành công |
-| `PUT` | `/food/{foodId}/` | `name`, `categoryId`, `unitId` | Envelope thành công |
-| `DELETE` | `/food/{foodId}/` | — | Envelope thành công |
-| `GET` | `/fridge/{fridgeId}/` | — | Chi tiết thực phẩm trong tủ |
-| `GET` | `/fridge/{fridgeId}/history/` | — | Mảng `history` |
-| `PUT` | `/fridge/{fridgeId}/` | `foodId`, `foodName`, `quantity`, `unit`, `expiryDate`, `storageLocation` | Envelope thành công |
-| `DELETE` | `/fridge/{fridgeId}/` | — | Envelope thành công |
-| `GET` | `/shopping/{listId}/` | — | Chi tiết danh sách và `tasks` |
-| `DELETE` | `/shopping/{listId}/` | — | Envelope thành công |
-| `PUT` | `/shopping/task/{taskId}/` | `completed` | Envelope thành công |
-| `DELETE` | `/shopping/task/{taskId}/` | — | Envelope thành công |
-| `PUT` | `/meal/{mealId}/` | `mealName`, `date`, `mealType` | Envelope thành công |
-| `DELETE` | `/meal/{mealId}/` | — | Envelope thành công |
-| `POST` | `/recipe/` | `name`, `description`, `duration`, `ingredients`, `instructions` | Envelope thành công |
-| `PUT` | `/recipe/{recipeId}/` | `name`, `description`, `duration`, `ingredients`, `instructions` | Envelope thành công |
-| `PUT` | `/recipe/{recipeId}/favorite/` | `favorite` | Envelope thành công |
-| `GET` | `/recipe/suggestions/` | — | Mảng `suggestions` |
-| `POST` | `/recipe/{recipeId}/meal/` | `date`, `mealType` | Envelope thành công |
-| `POST` | `/shopping/{listId}/recipe-items/` | `recipeId` | Envelope thành công, thêm nguyên liệu thiếu |
-| `GET` | `/statistics/` | Query: `period`, tùy chọn `startDate`, `endDate` | Object thống kê |
-| `GET` | `/admin/users/` | — | Mảng `users` |
-| `PUT` | `/admin/users/{userId}/status/` | `blocked` | Envelope thành công |
-| `GET` | `/admin/categories/` | — | Mảng `categories` |
-| `POST` | `/admin/categories/` | `name` | Envelope thành công |
-| `PUT` | `/admin/categories/{categoryId}/` | `name` | Envelope thành công |
-| `DELETE` | `/admin/categories/{categoryId}/` | — | Envelope thành công |
-| `GET` | `/admin/units/` | — | Mảng `units` |
-| `POST` | `/admin/units/` | `name` | Envelope thành công |
-| `PUT` | `/admin/units/{unitId}/` | `name` | Envelope thành công |
-| `DELETE` | `/admin/units/{unitId}/` | — | Envelope thành công |
-| `GET` | `/admin/logs/` | — | Mảng `logs` |
-
-Các hàm có `TODO(API)` hiện gửi request thật tới route đề xuất; nếu backend chưa
-triển khai hoặc contract chưa khớp, lỗi sẽ được trả về thay vì dùng dữ liệu demo.
-
-Các payload hiện dùng key tiếng Anh camelCase, bao gồm
-`foodId`, `foodName`, `quantity`, `unit`, `expiryDate`, `storageLocation`,
-`assignedTo`, `mealName`, `date`, `mealType`, `ingredients` và `instructions`.
-Phản hồi danh sách có thể là mảng trực tiếp hoặc object chứa `items`, `results`,
-`foods`, `lists`, `meals`, `recipes` tương ứng. Khi có API contract chính thức,
-cập nhật mapping trong `lib/features/grocery/data/` và các payload trong
-`grocery_repository.dart`.
+Mở http://127.0.0.1:8080. Dùng `flutter build web --no-web-resources-cdn` để đóng gói tài nguyên renderer phục vụ cục bộ.

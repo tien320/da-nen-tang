@@ -1,23 +1,9 @@
-# Node
 node_modules/
-npm-debug.log*
-coverage/
-dist/
-
-# Bí mật: không bao giờ commit
+data/
 .env
 .env.*
 !.env.example
-*service-account*.json
-firebase-adminsdk*.json
-.DBENV
-
-# Ảnh upload khi STORAGE_DRIVER=local
-uploads/
-
-# Editor / OS
-.vscode/*
-!.vscode/extensions.json
-.idea/
-.DS_Store
-Thumbs.db
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*-firebase-adminsdk-*.json
