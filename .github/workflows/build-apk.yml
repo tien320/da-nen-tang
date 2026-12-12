@@ -26,14 +26,17 @@ jobs:
           channel: stable
           cache: true
       - name: Build APK using Vercel API
+        id: build
         run: |
           flutter pub get
           flutter build apk --release --dart-define=API_BASE_URL=https://dicho-six.vercel.app/it4788
       - name: Verify APK signature and checksum
         run: |
-          find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1 | xargs -I{} {} verify --verbose --print-certs build/app/outputs/flutter-apk/app-release.apk
+          signer="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
+          "$signer" verify --verbose --print-certs build/app/outputs/flutter-apk/app-release.apk
           sha256sum build/app/outputs/flutter-apk/app-release.apk
       - uses: actions/upload-artifact@v4
+        if: always() && steps.build.outcome == 'success'
         with:
           name: dicho-vercel-apk
           path: build/app/outputs/flutter-apk/app-release.apk
