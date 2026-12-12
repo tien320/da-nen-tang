@@ -77,6 +77,7 @@ const _destinations = [
   (Icons.bar_chart_outlined, 'Báo cáo'),
   (Icons.group_outlined, 'Gia đình & tài khoản'),
   (Icons.admin_panel_settings_outlined, 'Quản trị'),
+  (Icons.menu_book_outlined, 'Công thức'),
 ];
 
 class HomeShell extends StatefulWidget {
@@ -122,7 +123,7 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   void navigate(int next) {
-    if (!hasGroup && next >= 1 && next <= 4) {
+    if (!hasGroup && ((next >= 1 && next <= 4) || next == 7)) {
       next = 5;
       showMessage(
         context,
@@ -159,7 +160,11 @@ class _HomeShellState extends State<HomeShell> {
     0 => DashboardPage(api: api, navigate: navigate),
     1 => ShoppingPage(api: api),
     2 => FridgePage(api: api),
-    3 => MealsPage(api: api),
+    3 || 7 => MealsPage(
+      api: api,
+      initialCookbook: selected == 7,
+      onModeChanged: (recipes) => navigate(recipes ? 7 : 3),
+    ),
     4 => ReportsPage(api: api),
     5 => AccountPage(api: api, push: push, enablePush: enablePush),
     _ => AdminPage(api: api),
@@ -169,7 +174,8 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 900;
     final selected =
-        (!admin && index == 6) || (!hasGroup && index > 0 && index < 5)
+        (!admin && index == 6) ||
+            (!hasGroup && ((index > 0 && index < 5) || index == 7))
         ? 0
         : index;
     final page = Center(
@@ -184,6 +190,11 @@ class _HomeShellState extends State<HomeShell> {
           title: const Brand(),
           actions: [
             IconButton(
+              tooltip: 'Thêm',
+              icon: const Icon(Icons.more_horiz),
+              onPressed: more,
+            ),
+            IconButton(
               tooltip: 'Gia đình & tài khoản',
               icon: const Icon(Icons.account_circle_outlined),
               onPressed: () => navigate(5),
@@ -192,18 +203,26 @@ class _HomeShellState extends State<HomeShell> {
           ],
         ),
         body: SafeArea(top: false, child: page),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: selected > 3 ? 4 : selected,
-          onDestinationSelected: (i) => i == 4 ? more() : navigate(i),
-          destinations: [
-            for (final d in _destinations.take(4))
-              NavigationDestination(icon: Icon(d.$1), label: d.$2),
-            const NavigationDestination(
-              icon: Icon(Icons.more_horiz),
-              label: 'Thêm',
-            ),
-          ],
-        ),
+        bottomNavigationBar: selected > 3 && selected != 7
+            ? SafeArea(
+                child: TextButton.icon(
+                  onPressed: () => navigate(0),
+                  icon: const Icon(Icons.home_outlined),
+                  label: const Text('Về Hôm nay'),
+                ),
+              )
+            : NavigationBar(
+                selectedIndex: selected > 3 ? 4 : selected,
+                onDestinationSelected: (i) => navigate(i == 4 ? 7 : i),
+                destinations: [
+                  for (final d in _destinations.take(4))
+                    NavigationDestination(icon: Icon(d.$1), label: d.$2),
+                  const NavigationDestination(
+                    icon: Icon(Icons.menu_book_outlined),
+                    label: 'Công thức',
+                  ),
+                ],
+              ),
       );
     }
     return Scaffold(
@@ -213,61 +232,63 @@ class _HomeShellState extends State<HomeShell> {
             Container(
               width: 216,
               decoration: const BoxDecoration(
-                color: Color(0xffedf2e9),
                 border: Border(right: BorderSide(color: line)),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(24, 32, 16, 30),
-                    child: Brand(),
-                  ),
-                  Expanded(
-                    child: ListView(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      children: [
-                        for (int i = 0; i < (admin ? 7 : 6); i++)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 5),
-                            child: ListTile(
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              selectedTileColor: const Color(0xffd5e5d5),
-                              selectedColor: forest,
-                              selected: i == selected,
-                              leading: Icon(_destinations[i].$1),
-                              title: Text(
-                                _destinations[i].$2,
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: i == selected
-                                      ? FontWeight.bold
-                                      : FontWeight.w500,
+              child: Material(
+                color: const Color(0xffedf2e9),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(24, 32, 16, 30),
+                      child: Brand(),
+                    ),
+                    Expanded(
+                      child: ListView(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        children: [
+                          for (final i in [0, 1, 2, 3, 7, 4, 5, if (admin) 6])
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 5),
+                              child: ListTile(
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
                                 ),
+                                selectedTileColor: const Color(0xffd5e5d5),
+                                selectedColor: forest,
+                                selected: i == selected,
+                                leading: Icon(_destinations[i].$1),
+                                title: Text(
+                                  _destinations[i].$2,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: i == selected
+                                        ? FontWeight.bold
+                                        : FontWeight.w500,
+                                  ),
+                                ),
+                                onTap: () => navigate(i),
                               ),
-                              onTap: () => navigate(i),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                  const Divider(),
-                  ListTile(
-                    leading: const Icon(Icons.account_circle_outlined),
-                    title: Text(
-                      api.user['name'] ?? '',
-                      overflow: TextOverflow.ellipsis,
+                    const Divider(),
+                    ListTile(
+                      leading: const Icon(Icons.account_circle_outlined),
+                      title: Text(
+                        api.user['name'] ?? '',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        '@${api.user['username']}',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      onTap: () => navigate(5),
                     ),
-                    subtitle: Text(
-                      '@${api.user['username']}',
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    onTap: () => navigate(5),
-                  ),
-                  const SizedBox(height: 12),
-                ],
+                    const SizedBox(height: 12),
+                  ],
+                ),
               ),
             ),
             Expanded(child: page),

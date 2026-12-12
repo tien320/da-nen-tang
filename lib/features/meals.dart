@@ -6,7 +6,14 @@ import 'common.dart';
 import 'photo.dart';
 
 class MealsPage extends StatefulWidget {
-  const MealsPage({super.key, required this.api});
+  const MealsPage({
+    super.key,
+    required this.api,
+    this.initialCookbook = false,
+    this.onModeChanged,
+  });
+  final bool initialCookbook;
+  final ValueChanged<bool>? onModeChanged;
   final Api api;
   @override
   State<MealsPage> createState() => _MealsPageState();
@@ -14,7 +21,25 @@ class MealsPage extends StatefulWidget {
 
 class _MealsPageState extends LoadedPage<MealsPage, List<List<RowData>>> {
   DateTime day = DateTime.now();
-  bool cookbook = false;
+  late bool cookbook = widget.initialCookbook;
+  bool completeOnly = false;
+  void switchMode(bool value) {
+    setState(() {
+      cookbook = value;
+      search = '';
+    });
+    widget.onModeChanged?.call(value);
+  }
+
+  @override
+  void didUpdateWidget(MealsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialCookbook != widget.initialCookbook) {
+      cookbook = widget.initialCookbook;
+      search = '';
+    }
+  }
+
   bool suggestions = false;
   String search = '';
   Api get api => widget.api;
@@ -96,7 +121,7 @@ class _MealsPageState extends LoadedPage<MealsPage, List<List<RowData>>> {
       },
     );
     if (changed) {
-      if (mounted) setState(() => cookbook = false);
+      if (mounted) switchMode(false);
       reload();
     }
   }
@@ -138,7 +163,7 @@ class _MealsPageState extends LoadedPage<MealsPage, List<List<RowData>>> {
         ),
         EntryField(
           'htmlContent',
-          'Cách thực hiện',
+          'Cách làm (mỗi bước một dòng)',
           type: FieldType.paragraph,
           value: str(item, 'htmlContent'),
         ),
@@ -408,11 +433,17 @@ class _MealsPageState extends LoadedPage<MealsPage, List<List<RowData>>> {
     final foodMap = {for (final f in foods) str(f, 'name'): f};
     final items = records
         .where(
+          (r) =>
+              !completeOnly ||
+              (r["ingredientCount"] != null &&
+                  r["ingredientCount"] == r["availableCount"]),
+        )
+        .where(
           (r) => [
             str(r, 'name'),
             str(r, 'foodName'),
             ...(r['ingredients'] as List? ?? []).map((x) => x.toString()),
-          ].join(' ').toLowerCase().contains(search.toLowerCase()),
+          ].join(' ').toLowerCase().contains(search.trim().toLowerCase()),
         )
         .toList();
     return Column(
@@ -423,21 +454,34 @@ class _MealsPageState extends LoadedPage<MealsPage, List<List<RowData>>> {
           (s) => setState(() => search = s),
         ),
         const SizedBox(height: 10),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: FilterChip(
-            label: const Text('Gợi ý từ tủ lạnh'),
-            avatar: const Icon(Icons.kitchen_outlined, size: 16),
-            selected: suggestions,
-            onSelected: (v) => setState(() => suggestions = v),
-          ),
+        Wrap(
+          spacing: 8,
+          children: [
+            FilterChip(
+              label: const Text('Gợi ý từ tủ lạnh'),
+              avatar: const Icon(Icons.kitchen_outlined, size: 16),
+              selected: suggestions,
+              onSelected: (v) => setState(() {
+                suggestions = v;
+                completeOnly = false;
+              }),
+            ),
+            FilterChip(
+              label: const Text('Đủ nguyên liệu'),
+              selected: completeOnly,
+              onSelected: (v) => setState(() {
+                completeOnly = v;
+                suggestions = false;
+              }),
+            ),
+          ],
         ),
         const SizedBox(height: 12),
         if (items.isEmpty)
           EmptyPanel(
             icon: Icons.menu_book_outlined,
             imageAsset: 'assets/banner_meals.jpg',
-            title: suggestions
+            title: suggestions || completeOnly || search.isNotEmpty
                 ? 'Chưa có công thức phù hợp'
                 : 'Chưa có công thức',
             action: FilledButton.icon(
@@ -452,6 +496,13 @@ class _MealsPageState extends LoadedPage<MealsPage, List<List<RowData>>> {
               final food = foodMap[str(r, 'foodName')];
               final avail = (r['availableCount'] as num?)?.toInt() ?? 0;
               final total = (r['ingredientCount'] as num?)?.toInt() ?? 1;
+              final missing = (r['missingIngredients'] as List?)
+                  ?.cast<String>();
+              final steps = str(r, 'htmlContent')
+                  .split('\n')
+                  .map((s) => s.trim())
+                  .where((s) => s.isNotEmpty)
+                  .toList();
               final ratio = total == 0 ? 0.0 : (avail / total).clamp(0.0, 1.0);
               return Card(
                 margin: const EdgeInsets.only(bottom: 10),
@@ -477,6 +528,14 @@ class _MealsPageState extends LoadedPage<MealsPage, List<List<RowData>>> {
                         Text(
                           '$avail/$total nguyên liệu sẵn có',
                           style: const TextStyle(fontSize: 12, color: muted),
+                        ),
+                        const Text(
+                          'Xem cách làm',
+                          style: TextStyle(
+                            color: forest,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 12,
+                          ),
                         ),
                         const SizedBox(height: 4),
                         ClipRRect(
@@ -506,14 +565,55 @@ class _MealsPageState extends LoadedPage<MealsPage, List<List<RowData>>> {
                       runSpacing: 6,
                       children: [
                         for (final s in r['ingredients'] ?? [])
-                          Chip(label: Text(s.toString())),
+                          Chip(
+                            avatar: missing == null
+                                ? null
+                                : Icon(
+                                    missing.contains(s)
+                                        ? Icons.remove_shopping_cart_outlined
+                                        : Icons.check_circle_outline,
+                                    color: missing.contains(s)
+                                        ? warmAmber
+                                        : forest,
+                                    size: 17,
+                                  ),
+                            label: Text(s.toString()),
+                          ),
                       ],
                     ),
+                    if (missing != null && missing.isNotEmpty)
+                      Text('Còn thiếu: ${missing.join(", ")}'),
                     const SectionTitle('Cách làm'),
-                    SelectableText(
-                      str(r, 'htmlContent'),
-                      key: PageStorageKey('instructions-${r['id']}'),
-                    ),
+                    for (int i = 0; i < steps.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            CircleAvatar(
+                              radius: 12,
+                              backgroundColor: softGreen,
+                              child: Text(
+                                '${i + 1}',
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: forest,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: SelectableText(
+                                steps[i],
+                                key: PageStorageKey(
+                                  'instructions-${r['id']}-$i',
+                                ),
+                                style: const TextStyle(height: 1.5),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     const SizedBox(height: 12),
                     Row(
                       children: [
@@ -552,10 +652,11 @@ class _MealsPageState extends LoadedPage<MealsPage, List<List<RowData>>> {
   @override
   Widget build(BuildContext context) => FeatureBody(
     'Bữa ăn',
-    banner: const VisualBanner(
+    key: ValueKey(cookbook),
+    banner: VisualBanner(
       asset: 'assets/banner_meals.jpg',
       badge: 'Thực đơn & công thức',
-      title: 'Bữa cơm gia đình',
+      title: cookbook ? 'Công thức nấu ăn' : 'Bữa cơm gia đình',
     ),
     children: [
       ready((bundle) {
@@ -568,15 +669,21 @@ class _MealsPageState extends LoadedPage<MealsPage, List<List<RowData>>> {
               runSpacing: 8,
               alignment: WrapAlignment.spaceBetween,
               children: [
-                SegmentedButton<bool>(
-                  showSelectedIcon: false,
-                  segments: const [
-                    ButtonSegment(value: false, label: Text('Lịch ăn')),
-                    ButtonSegment(value: true, label: Text('Công thức')),
-                  ],
-                  selected: {cookbook},
-                  onSelectionChanged: (v) => setState(() => cookbook = v.first),
-                ),
+                if (widget.onModeChanged == null)
+                  SegmentedButton<bool>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(value: false, label: Text('Lịch ăn')),
+                      ButtonSegment(value: true, label: Text('Công thức')),
+                    ],
+                    selected: {cookbook},
+                    onSelectionChanged: (v) => switchMode(v.first),
+                  ),
+                if (widget.onModeChanged != null)
+                  Text(
+                    cookbook ? '${all.length} công thức' : 'Lịch ăn',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
                 FilledButton.icon(
                   onPressed: () => cookbook ? recipeForm(foods) : plan(foods),
                   icon: const Icon(Icons.add),

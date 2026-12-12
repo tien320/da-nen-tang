@@ -96,21 +96,26 @@ class _DashboardPageState extends State<DashboardPage> {
                         ),
                         child: Icon(icon, size: 18, color: forest),
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: badgeColor,
-                          borderRadius: BorderRadius.circular(99),
-                        ),
-                        child: Text(
-                          countText,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: badgeColor,
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                            child: Text(
+                              countText,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -302,9 +307,8 @@ class _DashboardPageState extends State<DashboardPage> {
 
   @override
   Widget build(BuildContext context) {
-    final date = MaterialLocalizations.of(
-      context,
-    ).formatFullDate(DateTime.now());
+    final date = MaterialLocalizations.of(context)
+        .formatFullDate(DateTime.now());
     return LayoutBuilder(
       builder: (context, box) {
         final wide = box.maxWidth > 700;
@@ -411,7 +415,10 @@ class _DashboardPageState extends State<DashboardPage> {
                     'Chưa lên thực đơn hôm nay.',
                     [
                       for (final r in day.meals)
-                        (r['foodName'] as String, 'Bữa ${r['name']}'),
+                        (
+                          (r['dishName'] ?? r['foodName']) as String,
+                          'Bữa ${r['name']}',
+                        ),
                     ],
                   );
                   final due = summary(
