@@ -46,6 +46,7 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+.vercel/
 
 # Local services and Firebase configuration
 node_modules/
@@ -55,3 +56,4 @@ server/data/
 service-account*.json
 google-services.json
 GoogleService-Info.plist
+.vercel

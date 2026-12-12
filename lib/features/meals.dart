@@ -32,6 +32,7 @@ class _MealsPageState extends LoadedPage<MealsPage, List<List<RowData>>> {
     RowData? original,
     String? foodName,
     String? slot,
+    RowData? recipe,
   }) async {
     final options = names(foods);
     if (options.isEmpty) {
@@ -60,6 +61,12 @@ class _MealsPageState extends LoadedPage<MealsPage, List<List<RowData>>> {
           value: slot ?? item['name'] ?? 'tối',
         ),
         EntryField(
+          'dishName',
+          'Tên món trong lịch',
+          optional: true,
+          value: recipe?['name'] as String? ?? str(item, 'dishName'),
+        ),
+        EntryField(
           'foodName',
           'Món ăn hoặc thực phẩm',
           type: FieldType.select,
@@ -69,13 +76,20 @@ class _MealsPageState extends LoadedPage<MealsPage, List<List<RowData>>> {
       ],
       (v) async {
         if (original == null) {
-          await api.post('meal', v);
+          await api.post('meal', {
+            ...v,
+            if (recipe != null) 'recipeId': recipe['id'],
+          });
         } else {
           await api.put('meal', {
             'planId': item['id'],
             'newFoodName': v['foodName'],
             'newName': v['name'],
             'newTimestamp': v['timestamp'],
+            'newDishName': v['dishName'],
+            'newRecipeId': v['foodName'] == item['foodName']
+                ? item['recipeId']
+                : null,
           });
         }
         day = DateTime.parse(v['timestamp']);
@@ -365,7 +379,9 @@ class _MealsPageState extends LoadedPage<MealsPage, List<List<RowData>>> {
                               size: 36,
                             ),
                             title: Text(
-                              str(item, 'foodName'),
+                              str(item, 'dishName').isEmpty
+                                  ? str(item, 'foodName')
+                                  : str(item, 'dishName'),
                               style: const TextStyle(
                                 fontWeight: FontWeight.w600,
                                 fontSize: 14,
@@ -494,7 +510,10 @@ class _MealsPageState extends LoadedPage<MealsPage, List<List<RowData>>> {
                       ],
                     ),
                     const SectionTitle('Cách làm'),
-                    SelectableText(str(r, 'htmlContent')),
+                    SelectableText(
+                      str(r, 'htmlContent'),
+                      key: PageStorageKey('instructions-${r['id']}'),
+                    ),
                     const SizedBox(height: 12),
                     Row(
                       children: [
@@ -502,8 +521,11 @@ class _MealsPageState extends LoadedPage<MealsPage, List<List<RowData>>> {
                           child: Align(
                             alignment: Alignment.centerLeft,
                             child: OutlinedButton.icon(
-                              onPressed: () =>
-                                  plan(foods, foodName: str(r, 'foodName')),
+                              onPressed: () => plan(
+                                foods,
+                                foodName: str(r, 'foodName'),
+                                recipe: r,
+                              ),
                               icon: const Icon(
                                 Icons.event_available_outlined,
                                 size: 18,

@@ -25,6 +25,7 @@ class _FridgePageState extends LoadedPage<FridgePage, List<List<RowData>>> {
       'food',
       'food/category',
       'food/unit',
+      'notifications',
     ].map((p) async => rows(await api.get(p))),
   );
   int? daysRemaining(RowData item) {
@@ -353,7 +354,8 @@ class _FridgePageState extends LoadedPage<FridgePage, List<List<RowData>>> {
     ),
     children: [
       ready((bundle) {
-        final [stock, foods, categories, units] = bundle;
+        final [stock, foods, categories, units, notifications] = bundle;
+        final dueIds = notifications.map((i) => i['id']).toSet();
         final foodMap = {for (final f in foods) str(f, 'name'): f};
         final options = names(categories);
         final source = catalog ? foods : stock;
@@ -367,7 +369,7 @@ class _FridgePageState extends LoadedPage<FridgePage, List<List<RowData>>> {
                       ).toLowerCase().contains(query.toLowerCase()) &&
                       (category.isEmpty ||
                           str(i, 'foodCategoryName') == category) &&
-                      (catalog || !expiring || (daysRemaining(i) ?? 999) <= 3),
+                      (catalog || !expiring || dueIds.contains(i['id'])),
                 )
                 .toList()
               ..sort(

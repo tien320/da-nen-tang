@@ -8,6 +8,8 @@ enum _Area {
   users('Tài khoản', 'users', Icons.people_alt_outlined),
   categories('Loại thực phẩm', 'category', Icons.category_outlined),
   units('Đơn vị đo', 'unit', Icons.straighten_outlined),
+  foods('Thực phẩm gia đình', 'food', Icons.kitchen_outlined),
+  settings('Cấu hình', 'settings', Icons.settings_outlined),
   logs('Nhật ký', 'logs', Icons.history);
 
   const _Area(this.label, this.path, this.icon);
@@ -26,10 +28,100 @@ class AdminPage extends StatefulWidget {
 class _AdminPageState extends LoadedPage<AdminPage, List<RowData>> {
   _Area area = _Area.users;
   String filter = '';
+  String? familyId;
+  List<RowData> families = [];
 
   @override
-  Future<List<RowData>> fetch() async =>
-      rows(await widget.api.get('admin/${area.path}'));
+  Future<List<RowData>> fetch() async {
+    if (area == _Area.foods) {
+      families = rows(await widget.api.get('admin/families'));
+      if (!families.any((f) => '${f['id']}' == familyId)) {
+        familyId = families.isEmpty ? null : '${families.first['id']}';
+      }
+      if (familyId == null) return [];
+      return rows(await widget.api.get('admin/food', {'groupId': familyId!}));
+    }
+    return rows(await widget.api.get('admin/${area.path}'));
+  }
+
+  Future<void> editFood([RowData? item]) async {
+    final groupId = familyId;
+    if (groupId == null) return;
+    try {
+      final categories = names(rows(await widget.api.get('food/category')));
+      final units = names(rows(await widget.api.get('food/unit')));
+      if (!mounted) return;
+      final saved = await editEntry(
+        context,
+        item == null ? 'Thêm thực phẩm' : 'Sửa thực phẩm',
+        [
+          EntryField(
+            'name',
+            'Tên thực phẩm',
+            value: item == null ? '' : str(item, 'name'),
+          ),
+          EntryField(
+            'category',
+            'Loại thực phẩm',
+            type: FieldType.select,
+            options: categories,
+            value: item == null ? '' : str(item, 'foodCategoryName'),
+          ),
+          EntryField(
+            'unit',
+            'Đơn vị',
+            type: FieldType.select,
+            options: units,
+            value: item == null ? '' : str(item, 'unitName'),
+          ),
+        ],
+        (v) async {
+          if (item == null) {
+            await widget.api.post('admin/food', {
+              'groupId': groupId,
+              'name': v['name'],
+              'foodCategoryName': v['category'],
+              'unitName': v['unit'],
+            });
+          } else {
+            await widget.api.put('admin/food', {
+              'groupId': groupId,
+              'name': item['name'],
+              'newName': v['name'],
+              'newCategory': v['category'],
+              'newUnit': v['unit'],
+            });
+          }
+        },
+      );
+      if (saved) reload();
+    } catch (e) {
+      if (mounted) message(context, e.toString());
+    }
+  }
+
+  Future<void> deleteFood(RowData item) async {
+    if (!await confirmDelete(context, str(item, 'name')) || !mounted) return;
+    await change(
+      () => widget.api.delete('admin/food', {
+        'groupId': familyId,
+        'name': item['name'],
+      }),
+    );
+  }
+
+  Future<void> editSetting(RowData item) async {
+    final saved = await editEntry(
+      context,
+      'Nhắc trước hạn dùng',
+      [EntryField('value', 'Số ngày (0–30)', value: str(item, 'value'))],
+      (v) => widget.api.put('admin/settings', {
+        'name': item['name'],
+        'value': v['value'],
+      }),
+    );
+    if (saved) reload();
+  }
 
   void selectArea(_Area next) {
     if (area == next) return;
@@ -185,6 +277,44 @@ class _AdminPageState extends LoadedPage<AdminPage, List<RowData>> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (area == _Area.foods) ...[
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              SizedBox(
+                width: 260,
+                child: DropdownButton<String>(
+                  isExpanded: true,
+                  value: familyId,
+                  hint: const Text('Chọn gia đình'),
+                  items: families
+                      .map(
+                        (f) => DropdownMenuItem(
+                          value: '${f['id']}',
+                          child: Text(
+                            'Nhóm ${f['id']} · ${f['leaderName'] ?? 'Chưa có trưởng nhóm'}',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: busy
+                      ? null
+                      : (v) {
+                          familyId = v;
+                          reload();
+                        },
+                ),
+              ),
+              FilledButton.icon(
+                onPressed: familyId == null || busy ? null : () => editFood(),
+                icon: const Icon(Icons.add),
+                label: const Text('Thêm thực phẩm'),
+              ),
+            ],
+          ),
+        ],
         SectionTitle(
           area == _Area.logs ? 'Thao tác gần đây' : area.label,
           count: shown.length,
@@ -206,6 +336,28 @@ class _AdminPageState extends LoadedPage<AdminPage, List<RowData>> {
                     accountTile(row)
                   else if (area == _Area.logs)
                     logTile(row)
+                  else if (area == _Area.foods)
+                    ListTile(
+                      title: Text(str(row, 'name')),
+                      subtitle: Text(
+                        '${row['foodCategoryName']} · ${row['unitName']}',
+                      ),
+                      trailing: RowMenu(
+                        edit: () => editFood(row),
+                        remove: () => deleteFood(row),
+                      ),
+                    )
+                  else if (area == _Area.settings)
+                    ListTile(
+                      title: const Text('Nhắc trước hạn dùng'),
+                      subtitle: Text(
+                        '${row['value']} ngày · áp dụng cho danh sách nhắc hạn và push',
+                      ),
+                      trailing: IconButton(
+                        onPressed: () => editSetting(row),
+                        icon: const Icon(Icons.edit_outlined),
+                      ),
+                    )
                   else
                     ListTile(
                       leading: Icon(area.icon, color: forest),
