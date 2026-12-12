@@ -13,7 +13,10 @@ export function optionalText(value, code, max = 1500) {
 }
 
 export function quantity(value, code) {
-  if (!['string', 'number'].includes(typeof value) || !/^\d+(?:[.,]\d{1,3})?$/.test(String(value).trim())) {
+  if (
+    !['string', 'number'].includes(typeof value) ||
+    !/^\d+(?:[.,]\d{1,3})?$/.test(String(value).trim())
+  ) {
     fail(400, code, 'Số lượng phải là số dương với tối đa ba chữ số thập phân.');
   }
   const n = Number(String(value).trim().replace(',', '.'));
@@ -51,12 +54,13 @@ export function addDays(day, n) {
 }
 
 export function change(body, keys, code) {
-  if (!keys.some((k) => Object.hasOwn(body, k))) fail(400, code, 'Chọn ít nhất một thông tin để thay đổi.');
+  if (!keys.some((k) => Object.hasOwn(body, k)))
+    fail(400, code, 'Chọn ít nhất một thông tin để thay đổi.');
 }
 
-export function findFood(db, groupId, value, code) {
+export async function findFood(db, groupId, value, code) {
   const name = requiredText(value, code);
-  const row = db.prepare('SELECT * FROM foods WHERE groupId=? AND name=?').get(groupId, name);
+  const row = await db.prepare('SELECT * FROM foods WHERE groupId=? AND name=?').get(groupId, name);
   if (!row) fail(404, code, 'Không tìm thấy thực phẩm trong nhóm.');
   return row;
 }

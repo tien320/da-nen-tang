@@ -48,62 +48,204 @@ class _DashboardPageState extends State<DashboardPage> {
     }
   }
 
+  Widget _quickTile({
+    required String title,
+    required String countText,
+    required String asset,
+    required IconData icon,
+    required int target,
+    Color badgeColor = forest,
+  }) {
+    return InkWell(
+      onTap: () => widget.navigate(target),
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        height: 118,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          image: DecorationImage(image: AssetImage(asset), fit: BoxFit.cover),
+          border: Border.all(color: line, width: 1.2),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0x330d2118), Color(0xd60f2b20)],
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: const Color(0xe6ffffff),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(icon, size: 18, color: forest),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: badgeColor,
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Text(
+                          countText,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget summary(
     String title,
     IconData icon,
     int target,
     String empty,
-    List<(String, String)> items,
-  ) {
+    List<(String, String)> items, {
+    Color accent = forest,
+    Color accentBg = softGreen,
+  }) {
     void open() => widget.navigate(target);
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                Icon(icon, color: forest),
+                Container(
+                  padding: const EdgeInsets.all(9),
+                  decoration: BoxDecoration(
+                    color: accentBg,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(icon, color: accent, size: 20),
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     title,
                     style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 16,
+                      color: ink,
                     ),
                   ),
                 ),
-                IconButton(
-                  tooltip: 'Mở $title',
+                OutlinedButton(
                   onPressed: open,
-                  icon: const Icon(Icons.arrow_forward),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 34),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                  ),
+                  child: const Text('Mở'),
                 ),
               ],
             ),
+            const SizedBox(height: 10),
             if (items.isEmpty)
               Padding(
-                padding: const EdgeInsets.only(top: 10, bottom: 8),
-                child: Text(empty, style: const TextStyle(color: muted)),
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(
+                  empty,
+                  style: const TextStyle(color: muted, fontSize: 13),
+                ),
               )
             else
               for (final (name, detail) in items.take(3))
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    dense: true,
-                    title: Text(name),
-                    subtitle: detail.isEmpty ? null : Text(detail),
-                    onTap: open,
+                InkWell(
+                  onTap: open,
+                  borderRadius: BorderRadius.circular(10),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 6,
+                      horizontal: 4,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.circle, size: 7, color: accent),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            name,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 14,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (detail.isNotEmpty)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: paper,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              detail,
+                              style: const TextStyle(
+                                color: muted,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
-            if (items.length > 3)
+            if (items.length > 3) ...[
+              const SizedBox(height: 6),
               TextButton(
                 onPressed: open,
                 child: Text('Xem tất cả (${items.length})'),
               ),
+            ],
           ],
         ),
       ),
@@ -111,41 +253,58 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   Widget familyPrompt() => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(22),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(Icons.groups_outlined, color: forest, size: 32),
-          const SizedBox(height: 10),
-          const Text(
-            'Nhóm gia đình',
-            style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700),
+    clipBehavior: Clip.antiAlias,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Image.asset(
+          'assets/banner_shopping.jpg',
+          height: 140,
+          fit: BoxFit.cover,
+        ),
+        Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Kết nối gia đình',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Tạo nhóm hoặc nhờ trưởng nhóm thêm @${widget.api.user['username']}.',
+                style: const TextStyle(color: muted),
+              ),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  FilledButton.icon(
+                    onPressed: () => widget.navigate(5),
+                    icon: const Icon(Icons.group_add_outlined),
+                    label: const Text('Thiết lập nhóm'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: reload,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Cập nhật'),
+                  ),
+                ],
+              ),
+            ],
           ),
-          const SizedBox(height: 8),
-          Text(
-            'Tạo nhóm để bắt đầu đi chợ cùng nhau, hoặc nhờ trưởng nhóm thêm bạn bằng tên @${widget.api.user['username']}.',
-          ),
-          const SizedBox(height: 16),
-          FilledButton.icon(
-            onPressed: () => widget.navigate(5),
-            icon: const Icon(Icons.group_add_outlined),
-            label: const Text('Thiết lập gia đình'),
-          ),
-          TextButton.icon(
-            onPressed: reload,
-            icon: const Icon(Icons.refresh),
-            label: const Text('Đã được thêm? Cập nhật nhóm'),
-          ),
-        ],
-      ),
+        ),
+      ],
     ),
   );
 
   @override
   Widget build(BuildContext context) {
-    final date = MaterialLocalizations.of(context)
-        .formatFullDate(DateTime.now());
+    final date = MaterialLocalizations.of(
+      context,
+    ).formatFullDate(DateTime.now());
     return LayoutBuilder(
       builder: (context, box) {
         final wide = box.maxWidth > 700;
@@ -153,77 +312,31 @@ class _DashboardPageState extends State<DashboardPage> {
           onRefresh: reload,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.all(wide ? 28 : 18),
+            padding: EdgeInsets.all(wide ? 26 : 16),
             children: [
-              Row(
-                children: [
-                  const Expanded(child: PageHeading('Hôm nay')),
-                  IconButton(
-                    onPressed: reload,
-                    tooltip: 'Cập nhật tổng quan',
-                    icon: const Icon(Icons.refresh),
+              VisualBanner(
+                asset: 'assets/market.jpg',
+                badge: date,
+                title: 'Chào ${widget.api.user['name'] ?? 'bạn'}!',
+                height: wide ? 176 : 156,
+                action: IconButton.filled(
+                  onPressed: reload,
+                  tooltip: 'Làm mới',
+                  style: IconButton.styleFrom(
+                    backgroundColor: const Color(0xe6ffffff),
+                    foregroundColor: forest,
                   ),
-                ],
+                  icon: const Icon(Icons.refresh_rounded),
+                ),
               ),
               const SizedBox(height: 16),
-              Container(
-                constraints: BoxConstraints(minHeight: wide ? 196 : 154),
-                padding: const EdgeInsets.all(24),
-                alignment: Alignment.bottomLeft,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(20),
-                  color: forest,
-                  image: const DecorationImage(
-                    image: AssetImage('assets/market.jpg'),
-                    fit: BoxFit.cover,
-                    alignment: Alignment.centerRight,
-                  ),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: const Color(0xde153924),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          date,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 14,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Chào ${widget.api.user['name'] ?? 'bạn'}!',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: wide ? 34 : 26,
-                            fontWeight: FontWeight.w700,
-                            height: 1.16,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 18),
               FutureBuilder<_DayData?>(
                 future: data,
                 builder: (context, snapshot) {
                   if (snapshot.connectionState != ConnectionState.done) {
                     return const Center(
                       child: Padding(
-                        padding: EdgeInsets.all(16),
+                        padding: EdgeInsets.all(24),
                         child: CircularProgressIndicator(),
                       ),
                     );
@@ -233,26 +346,69 @@ class _DashboardPageState extends State<DashboardPage> {
                   }
                   final day = snapshot.data;
                   if (day == null) return familyPrompt();
+
+                  final quickGrid = GridView.count(
+                    crossAxisCount: wide ? 4 : 2,
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    mainAxisSpacing: 10,
+                    crossAxisSpacing: 10,
+                    childAspectRatio: wide ? 1.55 : 1.45,
+                    children: [
+                      _quickTile(
+                        title: 'Đi chợ',
+                        countText: '${day.lists.length} danh sách',
+                        asset: 'assets/banner_shopping.jpg',
+                        icon: Icons.shopping_basket_rounded,
+                        target: 1,
+                      ),
+                      _quickTile(
+                        title: 'Tủ lạnh',
+                        countText: day.due.isEmpty
+                            ? 'Ổn định'
+                            : '${day.due.length} sắp hết',
+                        asset: 'assets/banner_fridge.jpg',
+                        icon: Icons.kitchen_rounded,
+                        target: 2,
+                        badgeColor: day.due.isEmpty ? forest : warmAmber,
+                      ),
+                      _quickTile(
+                        title: 'Thực đơn',
+                        countText: '${day.meals.length} món',
+                        asset: 'assets/banner_meals.jpg',
+                        icon: Icons.restaurant_menu_rounded,
+                        target: 3,
+                      ),
+                      _quickTile(
+                        title: 'Báo cáo',
+                        countText: 'Thống kê',
+                        asset: 'assets/market.jpg',
+                        icon: Icons.bar_chart_rounded,
+                        target: 4,
+                      ),
+                    ],
+                  );
+
                   final shopping = summary(
                     'Đi chợ hôm nay',
-                    Icons.shopping_basket_outlined,
+                    Icons.shopping_basket_rounded,
                     1,
-                    'Hôm nay chưa có danh sách đi chợ.',
+                    'Chưa có danh sách hôm nay.',
                     [
                       for (final r in day.lists)
                         (
                           r['name'] as String,
                           r['assignToUsername'] == ''
-                              ? 'Chưa phân công'
-                              : 'Người đi chợ: @${r['assignToUsername']}',
+                              ? 'Chưa giao'
+                              : '@${r['assignToUsername']}',
                         ),
                     ],
                   );
                   final meals = summary(
                     'Bữa ăn hôm nay',
-                    Icons.restaurant_menu_outlined,
+                    Icons.restaurant_menu_rounded,
                     3,
-                    'Gia đình chưa lên thực đơn cho hôm nay.',
+                    'Chưa lên thực đơn hôm nay.',
                     [
                       for (final r in day.meals)
                         (r['foodName'] as String, 'Bữa ${r['name']}'),
@@ -260,20 +416,25 @@ class _DashboardPageState extends State<DashboardPage> {
                   );
                   final due = summary(
                     'Sắp hết hạn',
-                    Icons.kitchen_outlined,
+                    Icons.warning_amber_rounded,
                     2,
-                    'Tủ lạnh không có thực phẩm hết hạn trong ba ngày tới.',
+                    'Không có thực phẩm sắp hết hạn.',
                     [
                       for (final r in day.due)
                         (
                           r['foodName'] as String,
-                          'Hạn dùng ${shortDate(r['useWithin'] as String)}',
+                          shortDate(r['useWithin'] as String),
                         ),
                     ],
+                    accent: day.due.isEmpty ? forest : warmAmber,
+                    accentBg: day.due.isEmpty ? softGreen : warmAmberBg,
                   );
+
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      quickGrid,
+                      const SizedBox(height: 16),
                       if (wide)
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -285,10 +446,10 @@ class _DashboardPageState extends State<DashboardPage> {
                         )
                       else ...[
                         shopping,
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 12),
                         meals,
                       ],
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 12),
                       due,
                     ],
                   );

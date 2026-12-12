@@ -6,10 +6,10 @@ if (!email) {
   console.error('Cách dùng: npm run admin -- diachi@example.com');
   process.exitCode = 1;
 } else {
-  const db = openDb();
+  const db = await openDb();
   try {
-    initIdentity(db);
-    const result = db
+    await initIdentity(db);
+    const result = await db
       .prepare("UPDATE users SET role='admin' WHERE email=? AND active=1 AND verified=1")
       .run(email);
     if (result.changes) console.log('Đã cấp quyền quản trị cho ' + email + '.');
@@ -18,6 +18,6 @@ if (!email) {
       process.exitCode = 1;
     }
   } finally {
-    db.close();
+    await db.close();
   }
 }

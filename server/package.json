@@ -11,10 +11,13 @@
     "start": "node --env-file-if-exists=.env src/server.js",
     "dev": "node --watch --env-file-if-exists=.env src/server.js",
     "admin": "node --env-file-if-exists=.env src/admin.js",
-    "test": "node --test"
+    "test": "node --env-file-if-exists=.env --test test/*.test.js",
+    "db:migrate": "node --env-file-if-exists=.env scripts/migrate.js",
+    "db:import-sqlite": "node --env-file-if-exists=.env scripts/import-sqlite.js"
   },
   "dependencies": {
     "firebase-admin": "^14.6.0",
-    "nodemailer": "^10.6.6"
+    "nodemailer": "^10.6.6",
+    "pg": "^8.23.1"
   }
 }

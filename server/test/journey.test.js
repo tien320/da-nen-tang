@@ -9,10 +9,11 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { deliverExpiry } from '../src/push.js';
 import { createApp } from '../src/server.js';
+import { testConnection } from './helpers.js';
 
 test('a family plans, shops, uses its fridge and receives one expiry reminder across restarts', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'dicho-grocery-'));
-  const filename = join(dir, 'household.sqlite');
+  const connectionString = await testConnection(t);
   const localEnv = ['NODE_ENV', 'LOCAL_VERIFICATION', 'SMTP_HOST'];
   const savedEnv = new Map(localEnv.map((key) => [key, process.env[key]]));
   process.env.NODE_ENV = 'test';
@@ -22,13 +23,15 @@ test('a family plans, shops, uses its fridge and receives one expiry reminder ac
   let app;
   let origin;
   async function start() {
-    app = createApp({ filename, expiryWorker: false });
+    app = await createApp({ connectionString, expiryWorker: false });
     app.server.listen(0, '127.0.0.1');
     await once(app.server, 'listening');
     origin = 'http://127.0.0.1:' + app.server.address().port + '/it4788/';
   }
   const stop = () =>
-    new Promise((resolve, reject) => app.server.close((error) => (error ? reject(error) : resolve())));
+    new Promise((resolve, reject) =>
+      app.server.close((error) => (error ? reject(error) : resolve()))
+    );
   t.after(async () => {
     for (const [key, value] of savedEnv) {
       if (value === undefined) delete process.env[key];
@@ -53,7 +56,12 @@ test('a family plans, shops, uses its fridge and receives one expiry reminder ac
   async function signUp(username, name) {
     const email = username + '@example.test';
     const password = 'local-example9';
-    const { token, devCode } = await anonymous('POST', 'user/', { email, password, username, name });
+    const { token, devCode } = await anonymous('POST', 'user/', {
+      email,
+      password,
+      username,
+      name,
+    });
     await anonymous('POST', 'user/verify-email/', { token, code: devCode });
     return client((await anonymous('POST', 'user/login/', { email, password })).accessToken);
   }
@@ -65,7 +73,7 @@ test('a family plans, shops, uses its fridge and receives one expiry reminder ac
 
   const adminCli = fileURLToPath(new URL('../src/admin.js', import.meta.url));
   await promisify(execFile)(process.execPath, [adminCli, 'linhng@example.test'], {
-    env: { ...process.env, DB_PATH: filename },
+    env: { ...process.env, DATABASE_URL: connectionString },
   });
   await leader('POST', 'admin/category/', { name: 'Đậu hạt' });
   await leader('POST', 'admin/unit/', { unitName: 'gói' });
@@ -83,7 +91,10 @@ test('a family plans, shops, uses its fridge and receives one expiry reminder ac
     tasks: [{ foodName: 'Đậu xanh', quantity: 2 }],
   });
   assert.equal((await member('GET', 'shopping/'))[0].assignToUsername, 'binhng');
-  assert.equal((await member('PUT', 'shopping/task/', { taskId: task.id, purchased: true })).purchased, true);
+  assert.equal(
+    (await member('PUT', 'shopping/task/', { taskId: task.id, purchased: true })).purchased,
+    true
+  );
   const item = await member('POST', 'fridge/', {
     foodName: 'Đậu xanh',
     quantity: 2,
@@ -133,4 +144,18 @@ test('a family plans, shops, uses its fridge and receives one expiry reminder ac
   assert.deepEqual(totals.purchased, [{ foodName: 'Đậu xanh', unitName: 'gói', quantity: 2 }]);
   assert.deepEqual(totals.consumed, [{ foodName: 'Đậu xanh', unitName: 'gói', quantity: 0.5 }]);
   assert.equal((await member('GET', 'shopping/task/?listId=' + list.id))[0].purchased, true);
+  // Concurrent requests must consume one stock item once and record one purchase.
+  await Promise.all([
+    member('PUT', 'shopping/task/', { taskId: task.id, purchased: true }),
+    member('PUT', 'shopping/task/', { taskId: task.id, purchased: true }),
+  ]);
+  assert.deepEqual((await member('GET', 'report/')).purchased, [
+    { foodName: 'Đậu xanh', unitName: 'gói', quantity: 2 },
+  ]);
+  const responses = await Promise.allSettled([
+    member('POST', 'fridge/consume/', { itemId: item.id, quantity: 1 }),
+    member('POST', 'fridge/consume/', { itemId: item.id, quantity: 1 }),
+  ]);
+  assert.equal(responses.filter(row => row.status === 'fulfilled').length, 1);
+  assert.equal((await member('GET', 'fridge/'))[0].quantity, 0.5);
 });

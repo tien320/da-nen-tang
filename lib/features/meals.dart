@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../design.dart';
 import 'common.dart';
+import 'photo.dart';
 
 class MealsPage extends StatefulWidget {
   const MealsPage({super.key, required this.api});
@@ -274,58 +276,120 @@ class _MealsPageState extends LoadedPage<MealsPage, List<List<RowData>>> {
 
   Widget schedule(List<RowData> meals, List<RowData> foods) {
     final today = meals.where((m) => m['timestamp'] == isoDay(day));
+    final foodMap = {for (final f in foods) str(f, 'name'): f};
+    final slotMeta = {
+      'sáng': (
+        Icons.wb_twilight_rounded,
+        const Color(0xffd97706),
+        const Color(0xfffef3c7),
+      ),
+      'trưa': (
+        Icons.wb_sunny_rounded,
+        const Color(0xffb45309),
+        const Color(0xffffedd5),
+      ),
+      'tối': (
+        Icons.nights_stay_rounded,
+        const Color(0xff1b4d3e),
+        const Color(0xffe3efe7),
+      ),
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         week(meals),
-        SectionTitle(
-          'Bữa ăn ngày ${shortDate(isoDay(day))}',
-          count: today.length,
-        ),
-        for (final slot in ['sáng', 'trưa', 'tối'])
-          Card(
-            margin: const EdgeInsets.only(bottom: 10),
-            child: Column(
-              children: [
-                ListTile(
-                  leading: Icon(
-                    {
-                      'sáng': Icons.wb_twilight_outlined,
-                      'trưa': Icons.wb_sunny_outlined,
-                      'tối': Icons.nights_stay_outlined,
-                    }[slot],
-                  ),
-                  title: Text(
-                    'Bữa $slot',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  trailing: IconButton(
-                    tooltip: 'Thêm món bữa $slot',
-                    onPressed: () => plan(foods, slot: slot),
-                    icon: const Icon(Icons.add),
-                  ),
-                  subtitle: today.any((m) => m['name'] == slot)
-                      ? null
-                      : const Text('Chưa lên món'),
-                ),
-                for (final item in today.where((m) => m['name'] == slot))
-                  ListTile(
-                    dense: true,
-                    contentPadding: const EdgeInsets.only(left: 58, right: 8),
-                    title: Text(str(item, 'foodName')),
-                    trailing: RowMenu(
-                      edit: () => plan(foods, original: item),
-                      remove: () => remove(item, false),
+        const SizedBox(height: 14),
+        for (final slot in ['sáng', 'trưa', 'tối']) ...[
+          Builder(
+            builder: (context) {
+              final (icon, fg, bg) = slotMeta[slot]!;
+              final slotMeals = today.where((m) => m['name'] == slot).toList();
+              return Card(
+                margin: const EdgeInsets.only(bottom: 12),
+                child: Column(
+                  children: [
+                    ListTile(
+                      contentPadding: const EdgeInsets.fromLTRB(14, 6, 12, 6),
+                      leading: Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: bg,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(icon, color: fg),
+                      ),
+                      title: Text(
+                        'Bữa $slot',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 16,
+                        ),
+                      ),
+                      subtitle: slotMeals.isEmpty
+                          ? const Text(
+                              'Chưa có món',
+                              style: TextStyle(fontSize: 12, color: muted),
+                            )
+                          : null,
+                      trailing: OutlinedButton.icon(
+                        onPressed: () => plan(foods, slot: slot),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 36),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                        ),
+                        icon: const Icon(Icons.add, size: 16),
+                        label: const Text('Thêm'),
+                      ),
                     ),
-                  ),
-              ],
-            ),
+                    for (final item in slotMeals)
+                      Builder(
+                        builder: (context) {
+                          final food = foodMap[str(item, 'foodName')];
+                          return ListTile(
+                            dense: true,
+                            contentPadding: const EdgeInsets.fromLTRB(
+                              20,
+                              2,
+                              8,
+                              2,
+                            ),
+                            leading: foodVisual(
+                              image: food?['image'] as String?,
+                              category:
+                                  food?['foodCategoryName']?.toString() ?? '',
+                              name: str(item, 'foodName'),
+                              size: 36,
+                            ),
+                            title: Text(
+                              str(item, 'foodName'),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 14,
+                              ),
+                            ),
+                            trailing: RowMenu(
+                              edit: () => plan(foods, original: item),
+                              remove: () => remove(item, false),
+                            ),
+                          );
+                        },
+                      ),
+                  ],
+                ),
+              );
+            },
           ),
+        ],
       ],
     );
   }
 
   Widget recipes(List<RowData> records, List<RowData> foods) {
+    final foodMap = {for (final f in foods) str(f, 'name'): f};
     final items = records
         .where(
           (r) => [
@@ -342,6 +406,7 @@ class _MealsPageState extends LoadedPage<MealsPage, List<List<RowData>>> {
           'Tìm tên món hoặc nguyên liệu',
           (s) => setState(() => search = s),
         ),
+        const SizedBox(height: 10),
         Align(
           alignment: Alignment.centerLeft,
           child: FilterChip(
@@ -351,70 +416,112 @@ class _MealsPageState extends LoadedPage<MealsPage, List<List<RowData>>> {
             onSelected: (v) => setState(() => suggestions = v),
           ),
         ),
-        SectionTitle(
-          suggestions ? 'Món có sẵn nguyên liệu' : 'Sổ công thức',
-          count: items.length,
-        ),
+        const SizedBox(height: 12),
         if (items.isEmpty)
           EmptyPanel(
             icon: Icons.menu_book_outlined,
+            imageAsset: 'assets/banner_meals.jpg',
             title: suggestions
                 ? 'Chưa có công thức phù hợp'
-                : 'Chưa tìm thấy công thức',
-            detail: suggestions
-                ? 'Gợi ý xuất hiện khi nguyên liệu trong tủ khớp với một công thức.'
-                : null,
+                : 'Chưa có công thức',
+            action: FilledButton.icon(
+              onPressed: () => recipeForm(foods),
+              icon: const Icon(Icons.add),
+              label: const Text('Viết công thức'),
+            ),
           ),
         for (final r in items)
-          Card(
-            child: ExpansionTile(
-              key: PageStorageKey('recipe-${r['id']}'),
-              shape: const Border(),
-              collapsedShape: const Border(),
-              title: Text(
-                str(r, 'name'),
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-              leading: const Icon(Icons.menu_book_outlined),
-              subtitle: Text(
-                '${r['availableCount']} / ${r['ingredientCount']} nguyên liệu có sẵn',
-              ),
-              childrenPadding: const EdgeInsets.fromLTRB(16, 0, 12, 8),
-              expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(str(r, 'description')),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  children: [
-                    for (final s in r['ingredients'] ?? [])
-                      Chip(label: Text(s.toString())),
-                  ],
-                ),
-                const SectionTitle('Cách thực hiện'),
-                SelectableText(str(r, 'htmlContent')),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: TextButton.icon(
-                          onPressed: () =>
-                              plan(foods, foodName: str(r, 'foodName')),
-                          icon: const Icon(Icons.event_available_outlined),
-                          label: const Text('Lên lịch nguyên liệu chính'),
+          Builder(
+            builder: (context) {
+              final food = foodMap[str(r, 'foodName')];
+              final avail = (r['availableCount'] as num?)?.toInt() ?? 0;
+              final total = (r['ingredientCount'] as num?)?.toInt() ?? 1;
+              final ratio = total == 0 ? 0.0 : (avail / total).clamp(0.0, 1.0);
+              return Card(
+                margin: const EdgeInsets.only(bottom: 10),
+                child: ExpansionTile(
+                  key: PageStorageKey('recipe-${r['id']}'),
+                  shape: const Border(),
+                  collapsedShape: const Border(),
+                  title: Text(
+                    str(r, 'name'),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  leading: foodVisual(
+                    image: food?['image'] as String?,
+                    category: food?['foodCategoryName']?.toString() ?? '',
+                    name: str(r, 'foodName'),
+                    size: 44,
+                  ),
+                  subtitle: Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '$avail/$total nguyên liệu sẵn có',
+                          style: const TextStyle(fontSize: 12, color: muted),
                         ),
-                      ),
+                        const SizedBox(height: 4),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(99),
+                          child: LinearProgressIndicator(
+                            value: ratio,
+                            minHeight: 4,
+                            backgroundColor: const Color(0xffe9eee9),
+                            color: ratio >= 1.0 ? forest : warmAmber,
+                          ),
+                        ),
+                      ],
                     ),
-                    RowMenu(
-                      edit: () => recipeForm(foods, r),
-                      remove: () => remove(r, true),
+                  ),
+                  childrenPadding: const EdgeInsets.fromLTRB(16, 4, 12, 12),
+                  expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (str(r, 'description').isNotEmpty) ...[
+                      Text(
+                        str(r, 'description'),
+                        style: const TextStyle(color: muted, fontSize: 13),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final s in r['ingredients'] ?? [])
+                          Chip(label: Text(s.toString())),
+                      ],
+                    ),
+                    const SectionTitle('Cách làm'),
+                    SelectableText(str(r, 'htmlContent')),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: OutlinedButton.icon(
+                              onPressed: () =>
+                                  plan(foods, foodName: str(r, 'foodName')),
+                              icon: const Icon(
+                                Icons.event_available_outlined,
+                                size: 18,
+                              ),
+                              label: const Text('Lên lịch món này'),
+                            ),
+                          ),
+                        ),
+                        RowMenu(
+                          edit: () => recipeForm(foods, r),
+                          remove: () => remove(r, true),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
-            ),
+              );
+            },
           ),
       ],
     );
@@ -423,6 +530,11 @@ class _MealsPageState extends LoadedPage<MealsPage, List<List<RowData>>> {
   @override
   Widget build(BuildContext context) => FeatureBody(
     'Bữa ăn',
+    banner: const VisualBanner(
+      asset: 'assets/banner_meals.jpg',
+      badge: 'Thực đơn & công thức',
+      title: 'Bữa cơm gia đình',
+    ),
     children: [
       ready((bundle) {
         final [meals, all, suggested, foods] = bundle;

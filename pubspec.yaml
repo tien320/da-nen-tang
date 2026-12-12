@@ -26,3 +26,6 @@ flutter:
   uses-material-design: true
   assets:
     - assets/market.jpg
+    - assets/banner_shopping.jpg
+    - assets/banner_fridge.jpg
+    - assets/banner_meals.jpg

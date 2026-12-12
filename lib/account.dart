@@ -131,10 +131,15 @@ class _AccountPageState extends State<AccountPage> {
     return RefreshIndicator(
       onRefresh: load,
       child: ListView(
-        padding: const EdgeInsets.all(22),
+        padding: const EdgeInsets.all(20),
         children: [
-          const PageHeading('Gia đình & tài khoản'),
-          const SizedBox(height: 20),
+          VisualBanner(
+            asset: 'assets/market.jpg',
+            badge: u['isLeader'] == true ? 'Trưởng nhóm' : 'Thành viên',
+            title: u['name'] ?? 'Tài khoản',
+            height: 132,
+          ),
+          const SizedBox(height: 16),
           Card(
             child: ListTile(
               contentPadding: const EdgeInsets.symmetric(
@@ -142,29 +147,37 @@ class _AccountPageState extends State<AccountPage> {
                 horizontal: 16,
               ),
               leading:
-                  photoThumbnail(u['image'] as String?) ??
-                  const CircleAvatar(child: Icon(Icons.person_outline)),
+                  photoThumbnail(u['image'] as String?, size: 54) ??
+                  Container(
+                    width: 54,
+                    height: 54,
+                    decoration: BoxDecoration(
+                      color: softGreen,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: const Icon(Icons.person_rounded, color: forest, size: 28),
+                  ),
               title: Text(
                 u['name'] ?? '',
-                style: const TextStyle(fontWeight: FontWeight.w700),
+                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
               ),
-              subtitle: Text("@${u['username']}\n${u['email']}"),
-              isThreeLine: true,
+              subtitle: Text(
+                "@${u['username']} · ${u['email']}",
+                style: const TextStyle(color: muted, fontSize: 13),
+              ),
             ),
           ),
-          const SizedBox(height: 22),
+          const SizedBox(height: 20),
           Row(
             children: [
               const Expanded(
                 child: Text(
                   'Nhóm gia đình',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 20),
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
                 ),
               ),
               if (u['isLeader'] == true)
-                IconButton(
-                  tooltip: 'Thêm thành viên',
-                  icon: const Icon(Icons.person_add_alt),
+                OutlinedButton.icon(
                   onPressed: working
                       ? null
                       : () => edit('Thêm thành viên', {'Tên đăng nhập': ''}, (
@@ -174,7 +187,14 @@ class _AccountPageState extends State<AccountPage> {
                             'username': v['Tên đăng nhập'],
                           });
                         }),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 36),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  ),
+                  icon: const Icon(Icons.person_add_alt, size: 17),
+                  label: const Text('Thêm'),
                 ),
+              const SizedBox(width: 6),
               IconButton(
                 tooltip: 'Cập nhật nhóm',
                 icon: const Icon(Icons.refresh),
@@ -182,6 +202,7 @@ class _AccountPageState extends State<AccountPage> {
               ),
             ],
           ),
+          const SizedBox(height: 8),
           if (loading) const LinearProgressIndicator(),
           if (error != null) ErrorNotice(error!, retry: load),
           if (u['groupId'] == null)
@@ -191,8 +212,9 @@ class _AccountPageState extends State<AccountPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SelectableText(
-                      'Tạo nhóm để bắt đầu, hoặc nhờ trưởng nhóm thêm bạn bằng tên @${u['username']}.',
+                    Text(
+                      'Tạo nhóm hoặc nhờ trưởng nhóm thêm @${u['username']}.',
+                      style: const TextStyle(color: muted),
                     ),
                     const SizedBox(height: 12),
                     FilledButton.icon(
@@ -209,107 +231,153 @@ class _AccountPageState extends State<AccountPage> {
               ),
             )
           else
-            ...members.map(
-              (m) => ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.person_outline),
-                title: Text(m['name']),
-                subtitle: Text(
-                  "@${m['username']} · ${m['isLeader'] == true ? 'Trưởng nhóm' : 'Thành viên'}",
-                ),
-                trailing: u['isLeader'] == true || m['id'] == u['id']
-                    ? IconButton(
-                        tooltip: m['id'] == u['id']
-                            ? 'Rời nhóm'
-                            : 'Xóa khỏi nhóm',
-                        icon: Icon(
-                          m['id'] == u['id']
-                              ? Icons.logout
-                              : Icons.person_remove_outlined,
+            Card(
+              child: Column(
+                children: [
+                  for (final (idx, m) in members.indexed) ...[
+                    if (idx > 0) const Divider(height: 1),
+                    ListTile(
+                      leading: CircleAvatar(
+                        backgroundColor: m['isLeader'] == true
+                            ? softGreen
+                            : const Color(0xfff3e5d8),
+                        child: Icon(
+                          Icons.person_rounded,
+                          color: m['isLeader'] == true
+                              ? forest
+                              : const Color(0xff99613f),
                         ),
-                        onPressed: working ? null : () => remove(m),
-                      )
-                    : null,
+                      ),
+                      title: Text(
+                        m['name'],
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      subtitle: Text(
+                        "@${m['username']} · ${m['isLeader'] == true ? 'Trưởng nhóm' : 'Thành viên'}",
+                        style: const TextStyle(fontSize: 12, color: muted),
+                      ),
+                      trailing: u['isLeader'] == true || m['id'] == u['id']
+                          ? IconButton(
+                              tooltip: m['id'] == u['id']
+                                  ? 'Rời nhóm'
+                                  : 'Xóa khỏi nhóm',
+                              icon: Icon(
+                                m['id'] == u['id']
+                                    ? Icons.logout
+                                    : Icons.person_remove_outlined,
+                              ),
+                              onPressed: working ? null : () => remove(m),
+                            )
+                          : null,
+                    ),
+                  ],
+                ],
               ),
             ),
-          const Divider(height: 32),
-          ListTile(
-            leading: const Icon(Icons.manage_accounts_outlined),
-            title: const Text('Sửa hồ sơ'),
-            onTap: () => edit(
-              'Sửa hồ sơ',
-              {'Họ và tên': u['name'], 'Tên đăng nhập': u['username']},
-              (v) async {
-                await api.put('user', {
-                  'name': v['Họ và tên'],
-                  'username': v['Tên đăng nhập'],
-                });
-              },
+          const SizedBox(height: 20),
+          Card(
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.manage_accounts_outlined, color: forest),
+                  title: const Text('Sửa hồ sơ'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => edit(
+                    'Sửa hồ sơ',
+                    {'Họ và tên': u['name'], 'Tên đăng nhập': u['username']},
+                    (v) async {
+                      await api.put('user', {
+                        'name': v['Họ và tên'],
+                        'username': v['Tên đăng nhập'],
+                      });
+                    },
+                  ),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.add_a_photo_outlined, color: forest),
+                  title: const Text('Đổi ảnh đại diện'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: working
+                      ? null
+                      : () => act(() async {
+                          final photo = await pickPhoto();
+                          if (photo != null) {
+                            await api.put('user', {'image': photo});
+                          }
+                        }),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.key_outlined, color: forest),
+                  title: const Text('Đổi mật khẩu'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => edit(
+                    'Đổi mật khẩu',
+                    {'Mật khẩu hiện tại': '', 'Mật khẩu mới': ''},
+                    (v) async {
+                      await api.post('user/change-password', {
+                        'oldPassword': v['Mật khẩu hiện tại'],
+                        'newPassword': v['Mật khẩu mới'],
+                      });
+                    },
+                    passwords: true,
+                  ),
+                ),
+                if (ExpiryPush.supported) ...[
+                  const Divider(height: 1),
+                  SwitchListTile(
+                    secondary: const Icon(Icons.notifications_outlined, color: forest),
+                    title: const Text('Nhắc thực phẩm sắp hết hạn'),
+                    value: pushOn,
+                    onChanged: working
+                        ? null
+                        : (v) => act(v ? widget.enablePush : widget.push.disable),
+                  ),
+                ],
+              ],
             ),
           ),
-          ListTile(
-            leading: const Icon(Icons.add_a_photo_outlined),
-            title: const Text('Đổi ảnh đại diện'),
-            onTap: working
-                ? null
-                : () => act(() async {
-                    final photo = await pickPhoto();
-                    if (photo != null) await api.put('user', {'image': photo});
-                  }),
-          ),
-          ListTile(
-            leading: const Icon(Icons.key_outlined),
-            title: const Text('Đổi mật khẩu'),
-            onTap: () => edit(
-              'Đổi mật khẩu',
-              {'Mật khẩu hiện tại': '', 'Mật khẩu mới': ''},
-              (v) async {
-                await api.post('user/change-password', {
-                  'oldPassword': v['Mật khẩu hiện tại'],
-                  'newPassword': v['Mật khẩu mới'],
-                });
-              },
-              passwords: true,
-            ),
-          ),
-          if (ExpiryPush.supported)
-            SwitchListTile(
-              secondary: const Icon(Icons.notifications_outlined),
-              title: const Text('Thông báo thực phẩm sắp hết hạn'),
-              value: pushOn,
-              onChanged: working
-                  ? null
-                  : (v) => act(v ? widget.enablePush : widget.push.disable),
-            ),
-          ListTile(
-            leading: const Icon(Icons.logout),
-            title: const Text('Đăng xuất'),
-            onTap: working
-                ? null
-                : () => act(() async {
-                    await widget.push.disable();
-                    await api.logout();
-                  }, reload: false),
-          ),
-          ListTile(
-            leading: const Icon(Icons.delete_outline),
-            title: const Text('Xóa tài khoản'),
-            textColor: Theme.of(context).colorScheme.error,
-            onTap: working
-                ? null
-                : () async {
-                    if (await confirm(
-                          'Xóa tài khoản?',
-                          'Tài khoản sẽ bị xóa vĩnh viễn. Nếu bạn là thành viên cuối cùng, dữ liệu của nhóm cũng sẽ bị xóa.',
-                          'Xóa tài khoản',
-                        ) &&
-                        mounted) {
-                      await act(() async {
-                        await api.delete('user');
-                        await api.clear();
-                      }, reload: false);
-                    }
-                  },
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: working
+                      ? null
+                      : () => act(() async {
+                          await widget.push.disable();
+                          await api.logout();
+                        }, reload: false),
+                  icon: const Icon(Icons.logout),
+                  label: const Text('Đăng xuất'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: coralRed,
+                  side: const BorderSide(color: coralRed, width: 1.5),
+                ),
+                onPressed: working
+                    ? null
+                    : () async {
+                        if (await confirm(
+                              'Xóa tài khoản?',
+                              'Tài khoản sẽ bị xóa vĩnh viễn. Nếu bạn là thành viên cuối cùng, dữ liệu của nhóm cũng sẽ bị xóa.',
+                              'Xóa tài khoản',
+                            ) &&
+                            mounted) {
+                          await act(() async {
+                            await api.delete('user');
+                            await api.clear();
+                          }, reload: false);
+                        }
+                      },
+                icon: const Icon(Icons.delete_outline),
+                label: const Text('Xóa tài khoản'),
+              ),
+            ],
           ),
         ],
       ),

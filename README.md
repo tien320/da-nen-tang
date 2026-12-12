@@ -1,6 +1,6 @@
 # Đi chợ tiện lợi
 
-Ứng dụng IT4788 giúp các thành viên gia đình chia nhau đi chợ, quản lý thực phẩm trong tủ lạnh và lên thực đơn. Nhánh `dicho` chứa ứng dụng Flutter và API Node.js viết lại từ đầu. API lưu dữ liệu vào SQLite trên máy chạy server.
+Ứng dụng IT4788 giúp các thành viên gia đình chia nhau đi chợ, quản lý thực phẩm trong tủ lạnh và lên thực đơn. Nhánh `dicho` chứa ứng dụng Flutter và API Node.js. API kết nối PostgreSQL qua `DATABASE_URL`.
 
 ## Chạy trên máy
 
@@ -11,6 +11,9 @@ Dùng Flutter 3.47 với Dart 3.13.7 trở lên và Node.js 24 LTS. Mở hai ter
 ```powershell
 cd server
 npm ci
+Copy-Item .env.example .env
+docker compose up -d --wait
+npm run db:migrate
 npm start
 ```
 
@@ -21,7 +24,25 @@ flutter pub get
 flutter run -d edge
 ```
 
-Trên máy có Chrome, dùng `flutter run -d chrome`. API mặc định chạy tại `http://127.0.0.1:3000/it4788/`. Dữ liệu được tạo trong `server/data/dicho.sqlite` ở lần chạy đầu. Có thể kiểm tra máy chủ bằng cách mở `/it4788/health`.
+Trên máy có Chrome, dùng `flutter run -d chrome`. API mặc định chạy tại `http://127.0.0.1:3000/it4788/`. PostgreSQL local chạy trong Docker ở cổng `55432`, dữ liệu lưu trong volume `postgres_data`. Endpoint `/it4788/health` kiểm tra kết nối database. Sao chép `.env.example` khi cấu hình lần đầu. Máy hiện tại đã có `.env` và database demo.
+
+### Chuyển dữ liệu từ bản cũ
+
+Trong thư mục `server`, chạy lệnh sau với PostgreSQL mới chưa có tài khoản.
+
+```powershell
+npm run db:import-sqlite -- data/dicho.sqlite
+```
+
+Script đọc tệp nguồn, nhập các bảng trong một transaction, đối chiếu số bản ghi và cập nhật bộ đếm ID. Nó từ chối database đích đã có tài khoản. Bản dữ liệu trên máy này đã chuyển sang PostgreSQL, gồm cả tài khoản, mật khẩu đã băm, phiên đăng nhập và bộ thực phẩm demo. Tệp nguồn được giữ lại để đối chiếu.
+
+### Deploy backend
+
+Chọn dịch vụ PostgreSQL, tạo database riêng và đặt `DATABASE_URL` bằng chuỗi kết nối do dịch vụ cung cấp. Giữ các tham số SSL và chứng chỉ theo cấu hình của nhà cung cấp. Tài khoản database cần quyền tạo bảng và dùng extension `citext`.
+
+Trong môi trường deploy, đặt `NODE_ENV=production`, `HOST=0.0.0.0`, `PORT` theo nền tảng, `CORS_ORIGINS` bằng origin của frontend và cấu hình SMTP như hướng dẫn bên dưới. Chạy `npm ci --omit=dev`, `npm run db:migrate`, rồi `npm start`. Có thể build bằng `server/Dockerfile` với build context là `server`. Dữ liệu PostgreSQL được lưu trên dịch vụ database riêng.
+
+Truy vấn sử dụng connection pool. Mỗi transaction dùng cùng một connection và khóa ghi để bảo vệ các thao tác kiểm tra rồi cập nhật khi có nhiều yêu cầu đồng thời. [Tài liệu transaction của node-postgres](https://node-postgres.com/features/transactions)
 
 ### Dùng thử lần đầu
 
@@ -29,6 +50,17 @@ Trên máy có Chrome, dùng `flutter run -d chrome`. API mặc định chạy t
 2. Vào **Gia đình & tài khoản** và chọn **Tạo nhóm gia đình**. Để chia sẻ, thêm tên đăng nhập của người thân đã đăng ký và xác minh. Người vừa được thêm có thể dùng nút cập nhật để thấy nhóm.
 3. Vào **Tủ lạnh → Thực phẩm** để tạo nguyên liệu, chọn danh mục và đơn vị. Dùng nguyên liệu đó khi thêm món cần mua, nhập tủ lạnh, lưu công thức hoặc lập thực đơn.
 4. Đánh dấu món đã mua trong danh sách đi chợ. Khi dùng thực phẩm trong tủ lạnh, ghi nhận số lượng đã dùng. **Báo cáo** tổng hợp hai loại hoạt động trong khoảng ngày đã chọn.
+
+### Tài khoản demo có sẵn
+
+Database demo hiện tại đã có sẵn một gia đình và dữ liệu mẫu. Có thể đăng nhập ngay bằng:
+
+| Vai trò | Email | Tên đăng nhập | Mật khẩu |
+| --- | --- | --- | --- |
+| Trưởng nhóm/quản trị | `demo1212173932@example.test` | `demo1212173932` | `DichoDemo9` |
+| Thành viên | `mem12121739@example.test` | `mem12121739` | `DichoMember9` |
+
+Tài khoản trưởng nhóm có hơn 100 thực phẩm thuộc nhiều danh mục, danh sách đi chợ, dữ liệu tủ lạnh, công thức, lịch bữa ăn và báo cáo mẫu. Dùng cửa sổ ẩn danh hoặc đăng xuất trước khi chuyển sang tài khoản thành viên để kiểm tra phân quyền. Nếu database bị tạo lại từ đầu, các tài khoản này không tự xuất hiện; hãy chạy seed/import dữ liệu demo hoặc đăng ký lại theo phần **Dùng thử lần đầu**.
 
 ### Chạy trên điện thoại
 
@@ -81,7 +113,7 @@ flutter build web
 npm --prefix server test
 ```
 
-Kiểm thử backend tự tạo dữ liệu riêng, chạy API HTTP trên cổng tạm và mở lại tệp SQLite để kiểm tra lưu trữ. Kiểm thử nhắc hạn dùng sử dụng bộ gửi thay thế để kiểm tra thử lại và chống gửi trùng.
+Kiểm thử backend tạo schema PostgreSQL riêng cho từng kịch bản, chạy API HTTP trên cổng tạm rồi khởi động lại API để kiểm tra lưu trữ. Có thể đặt `TEST_DATABASE_URL` để dùng database kiểm thử riêng. Kiểm thử nhắc hạn dùng sử dụng bộ gửi thay thế để kiểm tra thử lại và chống gửi trùng.
 
 ## Bố cục mã nguồn
 
@@ -89,7 +121,7 @@ Kiểm thử backend tự tạo dữ liệu riêng, chạy API HTTP trên cổng
 | --- | --- |
 | `lib/` | Khởi động ứng dụng, phiên đăng nhập, tổng quan, gia đình, quản trị và nhận thông báo |
 | `lib/features/` | Đi chợ, tủ lạnh, danh mục thực phẩm, thực đơn, công thức và báo cáo |
-| `server/src/` | HTTP API `/it4788/`, đăng nhập, quản trị, dữ liệu SQLite và tác vụ nhắc hạn |
+| `server/src/` | HTTP API `/it4788/`, đăng nhập, quản trị, PostgreSQL và tác vụ nhắc hạn |
 | `server/src/grocery/` | Các nghiệp vụ mua sắm, lưu trữ thực phẩm và kế hoạch bữa ăn theo nhóm |
 | `test/`, `server/test/` | Kiểm thử ứng dụng và API |
 

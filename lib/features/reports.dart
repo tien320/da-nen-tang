@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../design.dart';
 import 'common.dart';
+import 'photo.dart';
 
 class ReportsPage extends StatefulWidget {
   const ReportsPage({super.key, required this.api});
@@ -51,9 +53,17 @@ class _ReportsPageState extends LoadedPage<ReportsPage, RowData> {
     String title,
     IconData icon,
     List<RowData> items,
-    String empty,
-  ) {
-    final cs = Theme.of(context).colorScheme;
+    String empty, {
+    required Color accent,
+    required Color accentBg,
+  }) {
+    final maxQty = items.fold<double>(
+      0,
+      (m, i) {
+        final q = double.tryParse(str(i, 'quantity')) ?? 0;
+        return q > m ? q : m;
+      },
+    );
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
@@ -63,31 +73,104 @@ class _ReportsPageState extends LoadedPage<ReportsPage, RowData> {
           children: [
             Row(
               children: [
-                CircleAvatar(
-                  backgroundColor: cs.secondaryContainer,
-                  child: Icon(icon, color: cs.onSecondaryContainer),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: accentBg,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(icon, color: accent),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     title,
-                    style: Theme.of(context).textTheme.titleMedium,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 16,
+                      color: ink,
+                    ),
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: accentBg,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: Text(
+                    '${items.length} món',
+                    style: TextStyle(
+                      color: accent,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 12,
+                    ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             if (items.isEmpty)
-              Text(empty, style: TextStyle(color: cs.onSurfaceVariant)),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Text(
+                  empty,
+                  style: const TextStyle(color: muted, fontSize: 13),
+                ),
+              ),
             for (final i in items)
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
+                padding: const EdgeInsets.only(bottom: 12),
                 child: Row(
                   children: [
-                    Expanded(child: Text(str(i, 'foodName'))),
-                    Text(
-                      '${amount(i['quantity'])} ${str(i, 'unitName')}',
-                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    foodVisual(name: str(i, 'foodName'), size: 38),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  str(i, 'foodName'),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 14,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              Text(
+                                '${amount(i['quantity'])} ${str(i, 'unitName')}',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13,
+                                  color: ink,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 5),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(99),
+                            child: LinearProgressIndicator(
+                              value: maxQty <= 0
+                                  ? 0
+                                  : ((double.tryParse(str(i, 'quantity')) ??
+                                                0) /
+                                            maxQty)
+                                        .clamp(0.05, 1.0),
+                              minHeight: 6,
+                              backgroundColor: const Color(0xffe9eee9),
+                              color: accent,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
@@ -101,6 +184,11 @@ class _ReportsPageState extends LoadedPage<ReportsPage, RowData> {
   @override
   Widget build(BuildContext context) => FeatureBody(
     'Báo cáo',
+    banner: VisualBanner(
+      asset: 'assets/market.jpg',
+      badge: '${shortDate(isoDay(from))} – ${shortDate(isoDay(to))}',
+      title: 'Thống kê tiêu dùng',
+    ),
     children: [
       Wrap(
         spacing: 8,
@@ -116,23 +204,27 @@ class _ReportsPageState extends LoadedPage<ReportsPage, RowData> {
           OutlinedButton.icon(
             onPressed: choose,
             icon: const Icon(Icons.date_range_outlined, size: 18),
-            label: const Text('Chọn khoảng ngày'),
+            label: const Text('Chọn ngày'),
           ),
         ],
       ),
-      SectionTitle('${shortDate(isoDay(from))} – ${shortDate(isoDay(to))}'),
+      const SizedBox(height: 14),
       ready((data) {
         final purchase = breakdown(
           'Đã mua',
-          Icons.shopping_bag_outlined,
+          Icons.shopping_bag_rounded,
           rows(data['purchased']),
-          'Chưa ghi nhận món đã mua trong khoảng ngày này.',
+          'Chưa có món đã mua.',
+          accent: forest,
+          accentBg: softGreen,
         );
         final consume = breakdown(
           'Đã sử dụng',
-          Icons.restaurant_outlined,
+          Icons.restaurant_rounded,
           rows(data['consumed']),
-          'Chưa ghi nhận thực phẩm đã dùng trong khoảng ngày này.',
+          'Chưa có thực phẩm đã dùng.',
+          accent: const Color(0xff99613f),
+          accentBg: const Color(0xfff3e5d8),
         );
         return LayoutBuilder(
           builder: (context, box) => box.maxWidth >= 600

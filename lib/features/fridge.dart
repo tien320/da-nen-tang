@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../design.dart';
 import 'common.dart';
 import 'photo.dart';
 
@@ -205,28 +206,44 @@ class _FridgePageState extends LoadedPage<FridgePage, List<List<RowData>>> {
     }
   }
 
-  Widget stockCard(RowData item, List<RowData> foods, List<RowData> stock) {
+  Widget stockCard(
+    RowData item,
+    List<RowData> foods,
+    List<RowData> stock,
+    Map<String, RowData> foodMap,
+  ) {
     final days = daysRemaining(item);
+    final food = foodMap[str(item, 'foodName')];
     final subtitle = [
       str(item, 'foodCategoryName'),
       str(item, 'location'),
     ].where((v) => v.isNotEmpty).join(' · ');
-    final scheme = Theme.of(context).colorScheme;
+    final urgent = days != null && days <= 3;
+    final expired = days != null && days < 0;
+    final badgeBg = expired
+        ? coralRedBg
+        : urgent
+        ? warmAmberBg
+        : softGreen;
+    final badgeFg = expired
+        ? coralRed
+        : urgent
+        ? warmAmber
+        : forest;
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 4, 10),
+        padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                CircleAvatar(
-                  backgroundColor: scheme.secondaryContainer,
-                  child: Icon(
-                    Icons.kitchen_outlined,
-                    color: scheme.onSecondaryContainer,
-                  ),
+                foodVisual(
+                  image: food?['image'] as String?,
+                  category: str(item, 'foodCategoryName'),
+                  name: str(item, 'foodName'),
+                  size: 52,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -235,12 +252,16 @@ class _FridgePageState extends LoadedPage<FridgePage, List<List<RowData>>> {
                     children: [
                       Text(
                         str(item, 'foodName'),
-                        style: Theme.of(context).textTheme.titleMedium,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 16,
+                          color: ink,
+                        ),
                       ),
                       if (subtitle.isNotEmpty)
                         Text(
                           subtitle,
-                          style: Theme.of(context).textTheme.bodySmall,
+                          style: const TextStyle(fontSize: 12, color: muted),
                         ),
                     ],
                   ),
@@ -254,28 +275,63 @@ class _FridgePageState extends LoadedPage<FridgePage, List<List<RowData>>> {
             if (str(item, 'note').isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Text(str(item, 'note')),
-              ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 14,
-              runSpacing: 4,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(
-                  '${amount(item['quantity'])} ${str(item, 'unitName')}',
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+                child: Text(
+                  str(item, 'note'),
+                  style: const TextStyle(color: muted, fontSize: 13),
                 ),
-                Text(
-                  expiryLabel(item),
-                  style: TextStyle(
-                    color: days != null && days <= 3
-                        ? scheme.error
-                        : scheme.onSurfaceVariant,
+              ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: paper,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: line),
+                  ),
+                  child: Text(
+                    '${amount(item['quantity'])} ${str(item, 'unitName')}',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                      color: ink,
+                    ),
                   ),
                 ),
-                TextButton.icon(
+                const SizedBox(width: 8),
+                if (expiryLabel(item).isNotEmpty)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: badgeBg,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      expiryLabel(item),
+                      style: TextStyle(
+                        color: badgeFg,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                const Spacer(),
+                OutlinedButton.icon(
                   onPressed: () => consume(item),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 36),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                  ),
                   icon: const Icon(Icons.restaurant_outlined, size: 16),
                   label: const Text('Đã dùng'),
                 ),
@@ -290,9 +346,15 @@ class _FridgePageState extends LoadedPage<FridgePage, List<List<RowData>>> {
   @override
   Widget build(BuildContext context) => FeatureBody(
     'Tủ lạnh',
+    banner: const VisualBanner(
+      asset: 'assets/banner_fridge.jpg',
+      badge: 'Theo dõi hạn sử dụng',
+      title: 'Tủ lạnh gia đình',
+    ),
     children: [
       ready((bundle) {
         final [stock, foods, categories, units] = bundle;
+        final foodMap = {for (final f in foods) str(f, 'name'): f};
         final options = names(categories);
         final source = catalog ? foods : stock;
         final items =
@@ -340,12 +402,12 @@ class _FridgePageState extends LoadedPage<FridgePage, List<List<RowData>>> {
                 ),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             SearchBox('Tìm thực phẩm', (s) => setState(() => query = s)),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             Wrap(
               spacing: 8,
-              runSpacing: 4,
+              runSpacing: 6,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 PopupMenuButton<String>(
@@ -357,33 +419,28 @@ class _FridgePageState extends LoadedPage<FridgePage, List<List<RowData>>> {
                       PopupMenuItem(value: name, child: Text(name)),
                   ],
                   child: Chip(
-                    avatar: const Icon(Icons.tune, size: 17),
+                    avatar: const Icon(Icons.tune, size: 17, color: forest),
                     label: Text(category.isEmpty ? 'Tất cả loại' : category),
                   ),
                 ),
                 if (!catalog)
                   FilterChip(
-                    label: const Text('Cần dùng sớm'),
+                    label: const Text('Sắp hết hạn'),
                     selected: expiring,
                     onSelected: (v) => setState(() => expiring = v),
                   ),
               ],
             ),
-            SectionTitle(
-              catalog ? 'Thực phẩm của gia đình' : 'Thực phẩm đang bảo quản',
-              count: items.length,
-            ),
+            const SizedBox(height: 12),
             if (items.isEmpty)
               EmptyPanel(
                 icon: catalog ? Icons.eco_outlined : Icons.kitchen_outlined,
+                imageAsset: 'assets/banner_fridge.jpg',
                 title: source.isEmpty
                     ? (catalog ? 'Chưa có thực phẩm' : 'Tủ lạnh đang trống')
                     : 'Không tìm thấy thực phẩm',
-                detail: !catalog && foods.isEmpty
-                    ? 'Thêm nguyên liệu vào danh mục để bắt đầu theo dõi.'
-                    : null,
                 action: !catalog && foods.isEmpty
-                    ? TextButton(
+                    ? FilledButton(
                         onPressed: () => setState(() => catalog = true),
                         child: const Text('Mở danh mục thực phẩm'),
                       )
@@ -392,13 +449,25 @@ class _FridgePageState extends LoadedPage<FridgePage, List<List<RowData>>> {
             for (final item in items)
               if (catalog)
                 Card(
+                  margin: const EdgeInsets.only(bottom: 8),
                   child: ListTile(
-                    leading:
-                        photoThumbnail(item['image']) ??
-                        const Icon(Icons.eco_outlined),
-                    title: Text(str(item, 'name')),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 6,
+                    ),
+                    leading: foodVisual(
+                      image: item['image'] as String?,
+                      category: str(item, 'foodCategoryName'),
+                      name: str(item, 'name'),
+                      size: 48,
+                    ),
+                    title: Text(
+                      str(item, 'name'),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
                     subtitle: Text(
                       '${str(item, 'foodCategoryName')} · ${str(item, 'unitName')}',
+                      style: const TextStyle(fontSize: 13, color: muted),
                     ),
                     trailing: RowMenu(
                       edit: () => foodForm(categories, units, item),
@@ -407,7 +476,7 @@ class _FridgePageState extends LoadedPage<FridgePage, List<List<RowData>>> {
                   ),
                 )
               else
-                stockCard(item, foods, stock),
+                stockCard(item, foods, stock, foodMap),
           ],
         );
       }),

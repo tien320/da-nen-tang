@@ -108,13 +108,14 @@ class _AuthPageState extends State<AuthPage> {
   Widget field(
     TextEditingController c,
     String label, {
+    IconData? icon,
     TextInputType? type,
     bool secret = false,
     String? hint,
     List<String>? autofill,
   }) {
     return Padding(
-      padding: const EdgeInsets.only(top: 16),
+      padding: const EdgeInsets.only(top: 14),
       child: TextFormField(
         key: ValueKey(label),
         controller: c,
@@ -129,6 +130,7 @@ class _AuthPageState extends State<AuthPage> {
         decoration: InputDecoration(
           labelText: label,
           helperText: hint,
+          prefixIcon: icon != null ? Icon(icon, color: muted) : null,
           suffixIcon: secret
               ? IconButton(
                   tooltip: obscure ? 'Hiện mật khẩu' : 'Ẩn mật khẩu',
@@ -178,36 +180,37 @@ class _AuthPageState extends State<AuthPage> {
               title,
               subtitle: step == _Step.verify
                   ? (devCode == null
-                        ? 'Nhập mã đã gửi đến ${email.text.trim()}.'
-                        : 'Mã xác minh trên máy phát triển: $devCode')
-                  : step == _Step.login
-                  ? 'Mở sổ đi chợ của gia đình bạn.'
-                  : 'Chọn tên đăng nhập để người thân có thể thêm bạn vào nhóm.',
+                        ? 'Nhập mã gửi đến ${email.text.trim()}'
+                        : 'Mã xác minh: $devCode')
+                  : null,
             ),
             const SizedBox(height: 6),
             if (step == _Step.register) ...[
               field(
                 name,
                 'Họ và tên',
-                hint: '4–29 ký tự',
+                icon: Icons.badge_outlined,
                 autofill: [AutofillHints.name],
               ),
               field(
                 username,
                 'Tên đăng nhập',
-                hint: '4–14 ký tự, dùng chữ cái không dấu, số, dấu chấm, gạch dưới hoặc gạch ngang',
+                icon: Icons.alternate_email,
+                hint: '4–14 ký tự, viết liền không dấu',
               ),
             ],
             if (step != _Step.verify) ...[
               field(
                 email,
                 'Email',
+                icon: Icons.email_outlined,
                 type: TextInputType.emailAddress,
                 autofill: [AutofillHints.email],
               ),
               field(
                 password,
                 'Mật khẩu',
+                icon: Icons.lock_outline,
                 secret: true,
                 autofill: [
                   step == _Step.register
@@ -219,6 +222,7 @@ class _AuthPageState extends State<AuthPage> {
               field(
                 code,
                 'Mã xác minh',
+                icon: Icons.pin_outlined,
                 type: TextInputType.number,
                 autofill: [AutofillHints.oneTimeCode],
               ),
@@ -228,23 +232,28 @@ class _AuthPageState extends State<AuthPage> {
                 padding: const EdgeInsets.only(top: 12),
                 child: Text(notice!, style: const TextStyle(color: forest)),
               ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 20),
             FilledButton(
               onPressed: busy ? null : submit,
               child: busy
                   ? const SizedBox.square(
                       dimension: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
                     )
                   : Text(title),
             ),
-            const SizedBox(height: 6),
-            if (step == _Step.verify)
-              TextButton(
+            const SizedBox(height: 10),
+            if (step == _Step.verify) ...[
+              OutlinedButton(
                 onPressed: busy ? null : resend,
                 child: const Text('Gửi lại mã'),
               ),
-            TextButton(
+              const SizedBox(height: 8),
+            ],
+            OutlinedButton(
               onPressed: busy
                   ? null
                   : () =>

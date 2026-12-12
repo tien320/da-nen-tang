@@ -100,39 +100,46 @@ class FeatureBody extends StatelessWidget {
     this.title, {
     super.key,
     this.action,
+    this.banner,
     required this.children,
   });
   final String title;
   final Widget? action;
+  final Widget? banner;
   final List<Widget> children;
   @override
   Widget build(BuildContext context) => ListView(
     padding: EdgeInsets.symmetric(
-      horizontal: MediaQuery.sizeOf(context).width < 600 ? 16 : 32,
-      vertical: 24,
+      horizontal: MediaQuery.sizeOf(context).width < 600 ? 16 : 28,
+      vertical: 20,
     ),
     children: [
       Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 940),
+          constraints: const BoxConstraints(maxWidth: 960),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 12,
-                runSpacing: 10,
-                children: [
-                  Text(
-                    title,
-                    style: Theme.of(context).textTheme.headlineMedium
-                        ?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                  ?action,
-                ],
-              ),
-              const SizedBox(height: 22),
+              if (banner != null) ...[
+                banner!,
+                const SizedBox(height: 18),
+              ] else ...[
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 12,
+                  runSpacing: 10,
+                  children: [
+                    Text(
+                      title,
+                      style: Theme.of(context).textTheme.headlineMedium
+                          ?.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                    ?action,
+                  ],
+                ),
+                const SizedBox(height: 18),
+              ],
               ...children,
             ],
           ),
@@ -172,33 +179,62 @@ class EmptyPanel extends StatelessWidget {
     required this.title,
     this.detail,
     this.action,
+    this.imageAsset,
   });
   final IconData icon;
   final String title;
   final String? detail;
   final Widget? action;
+  final String? imageAsset;
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 6),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
         child: Column(
           children: [
-            Icon(icon, color: cs.primary, size: 30),
-            const SizedBox(height: 12),
+            if (imageAsset != null)
+              ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: Image.asset(
+                  imageAsset!,
+                  height: 110,
+                  width: 200,
+                  fit: BoxFit.cover,
+                ),
+              )
+            else
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: cs.primaryContainer,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, color: cs.primary, size: 32),
+              ),
+            const SizedBox(height: 14),
             Text(
               title,
-              style: Theme.of(context).textTheme.titleMedium,
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
               textAlign: TextAlign.center,
             ),
             if (detail != null)
               Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Text(detail!, textAlign: TextAlign.center),
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  detail!,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
+                ),
               ),
-            ?action,
+            if (action != null) ...[
+              const SizedBox(height: 12),
+              action!,
+            ],
           ],
         ),
       ),

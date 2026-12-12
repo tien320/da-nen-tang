@@ -28,24 +28,25 @@ function slot(value) {
   return name;
 }
 
-function meals({ db, method, user, query, body }) {
+async function meals({ db, method, user, query, body }) {
   const g = user.groupId;
   if (method === 'GET') {
     const day = query.get('date');
-    const order = " ORDER BY m.timestamp,CASE m.name WHEN 'sáng' THEN 0 WHEN 'trưa' THEN 1 ELSE 2 END,m.id";
+    const order =
+      " ORDER BY m.timestamp,CASE m.name WHEN 'sáng' THEN 0 WHEN 'trưa' THEN 1 ELSE 2 END,m.id";
     const rows =
       day === null
-        ? db.prepare(mealsQuery + order).all(g)
-        : db.prepare(mealsQuery + ' AND m.timestamp=?' + order).all(g, mealDay(day));
+        ? await db.prepare(mealsQuery + order).all(g)
+        : await db.prepare(mealsQuery + ' AND m.timestamp=?' + order).all(g, mealDay(day));
     return result('00348', rows);
   }
   if (!['POST', 'PUT', 'DELETE'].includes(method)) return;
   let plan;
   if (method !== 'POST') {
-    plan = db.prepare(mealsQuery + ' AND m.id=?').get(g, id(body.planId, '00324'));
+    plan = await db.prepare(mealsQuery + ' AND m.id=?').get(g, id(body.planId, '00324'));
     if (!plan) fail(404, '00325', 'Không tìm thấy kế hoạch bữa ăn trong nhóm.');
     if (method === 'DELETE') {
-      db.prepare('DELETE FROM meals WHERE id=?').run(plan.id);
+      await db.prepare('DELETE FROM meals WHERE id=?').run(plan.id);
       return result('00330', { id: plan.id });
     }
     change(body, ['newName', 'newFoodName', 'newTimestamp'], '00333');
@@ -60,26 +61,35 @@ function meals({ db, method, user, query, body }) {
         };
   const name = slot(values.name);
   const day = mealDay(values.timestamp);
-  const food = findFood(db, g, values.foodName, '00317');
+  const food = await findFood(db, g, values.foodName, '00317');
   if (
-    db
-      .prepare('SELECT 1 FROM meals WHERE groupId=? AND timestamp=? AND name=? AND foodId=? AND id<>?')
+    await db
+      .prepare(
+        'SELECT 1 FROM meals WHERE groupId=? AND timestamp=? AND name=? AND foodId=? AND id<>?'
+      )
       .get(g, day, name, food.id, plan?.id ?? 0)
   ) {
     fail(409, '00316', 'Món này đã có trong bữa ăn được chọn.');
   }
   let planId = plan?.id;
   if (plan) {
-    db.prepare('UPDATE meals SET name=?,foodId=?,timestamp=? WHERE id=?').run(name, food.id, day, plan.id);
+    await db
+      .prepare('UPDATE meals SET name=?,foodId=?,timestamp=? WHERE id=?')
+      .run(name, food.id, day, plan.id);
   } else {
-    planId = db
-      .prepare('INSERT INTO meals(groupId,name,foodId,timestamp) VALUES(?,?,?,?)')
-      .run(g, name, food.id, day).lastInsertRowid;
+    planId = (
+      await db
+        .prepare('INSERT INTO meals(groupId,name,foodId,timestamp) VALUES(?,?,?,?)')
+        .run(g, name, food.id, day)
+    ).lastInsertRowid;
   }
-  return result(plan ? '00344' : '00322', db.prepare(mealsQuery + ' AND m.id=?').get(g, planId));
+  return result(
+    plan ? '00344' : '00322',
+    await db.prepare(mealsQuery + ' AND m.id=?').get(g, planId)
+  );
 }
 
-function getRecipes(db, g, { recipeId, foodId } = {}) {
+async function getRecipes(db, g, { recipeId, foodId } = {}) {
   const where = [];
   const args = [g];
   if (recipeId !== undefined) {
@@ -87,12 +97,14 @@ function getRecipes(db, g, { recipeId, foodId } = {}) {
     args.push(recipeId);
   }
   if (foodId !== undefined) {
-    where.push('EXISTS (SELECT 1 FROM recipe_ingredients ri WHERE ri.recipeId=r.id AND ri.foodId=?)');
+    where.push(
+      'EXISTS (SELECT 1 FROM recipe_ingredients ri WHERE ri.recipeId=r.id AND ri.foodId=?)'
+    );
     args.push(foodId);
   }
   const filter = where.length ? ' AND ' + where.join(' AND ') : '';
-  const rows = db.prepare(recipesQuery + filter + ' ORDER BY r.name,r.id').all(...args);
-  const ingredients = db
+  const rows = await db.prepare(recipesQuery + filter + ' ORDER BY r.name,r.id').all(...args);
+  const ingredients = await db
     .prepare(
       `SELECT ri.recipeId,food.name,CASE WHEN i.useWithin>=? THEN 1 ELSE 0 END AS available
     FROM recipe_ingredients ri JOIN foods food ON food.id=ri.foodId JOIN recipes r ON r.id=ri.recipeId
@@ -113,18 +125,19 @@ function getRecipes(db, g, { recipeId, foodId } = {}) {
   return [...byId.values()];
 }
 
-function ingredientIds(db, g, primary, names) {
-  if (!Array.isArray(names) || names.length > 100) fail(400, '00350', 'Danh sách nguyên liệu không hợp lệ.');
+async function ingredientIds(db, g, primary, names) {
+  if (!Array.isArray(names) || names.length > 100)
+    fail(400, '00350', 'Danh sách nguyên liệu không hợp lệ.');
   const all = new Set([primary.id]);
-  for (const name of names) all.add(findFood(db, g, name, '00354').id);
+  for (const name of names) all.add((await findFood(db, g, name, '00354')).id);
   return [...all];
 }
 
-function recipes({ db, method, path, user, query, body }) {
+async function recipes({ db, method, path, user, query, body }) {
   const g = user.groupId;
   if (method === 'GET') {
     const foodId = query.has('foodId') ? id(query.get('foodId'), '00354') : undefined;
-    const rows = getRecipes(db, g, { foodId });
+    const rows = await getRecipes(db, g, { foodId });
     if (path === 'recipe/suggestions') {
       const matches = rows.filter((row) => row.availableCount > 0);
       matches.sort(
@@ -140,13 +153,17 @@ function recipes({ db, method, path, user, query, body }) {
   if (path !== 'recipe' || !['POST', 'PUT', 'DELETE'].includes(method)) return;
   let old;
   if (method !== 'POST') {
-    [old] = getRecipes(db, g, { recipeId: id(body.recipeId, '00359') });
+    [old] = await getRecipes(db, g, { recipeId: id(body.recipeId, '00359') });
     if (!old) fail(404, '00365', 'Không tìm thấy công thức trong nhóm.');
     if (method === 'DELETE') {
-      db.prepare('DELETE FROM recipes WHERE id=?').run(old.id);
+      await db.prepare('DELETE FROM recipes WHERE id=?').run(old.id);
       return result('00376', { id: old.id });
     }
-    change(body, ['newName', 'newFoodName', 'newDescription', 'newHtmlContent', 'newIngredients'], '00360');
+    change(
+      body,
+      ['newName', 'newFoodName', 'newDescription', 'newHtmlContent', 'newIngredients'],
+      '00360'
+    );
   }
   const values = old
     ? {
@@ -160,29 +177,29 @@ function recipes({ db, method, path, user, query, body }) {
   const name = requiredText(values.name, '00351');
   const description = requiredText(values.description, '00352', 2000);
   const instructions = requiredText(values.htmlContent, '00353', 30000);
-  const primary = findFood(db, g, values.foodName, '00354');
-  const ingredients = ingredientIds(db, g, primary, values.ingredients ?? []);
+  const primary = await findFood(db, g, values.foodName, '00354');
+  const ingredients = await ingredientIds(db, g, primary, values.ingredients ?? []);
   let recipeId = old?.id;
   if (old) {
-    db.prepare('UPDATE recipes SET name=?,foodId=?,description=?,htmlContent=? WHERE id=?').run(
-      name,
-      primary.id,
-      description,
-      instructions,
-      old.id
-    );
-    db.prepare('DELETE FROM recipe_ingredients WHERE recipeId=?').run(old.id);
+    await db
+      .prepare('UPDATE recipes SET name=?,foodId=?,description=?,htmlContent=? WHERE id=?')
+      .run(name, primary.id, description, instructions, old.id);
+    await db.prepare('DELETE FROM recipe_ingredients WHERE recipeId=?').run(old.id);
   } else {
-    recipeId = db
-      .prepare('INSERT INTO recipes(groupId,name,foodId,description,htmlContent) VALUES(?,?,?,?,?)')
-      .run(g, name, primary.id, description, instructions).lastInsertRowid;
+    recipeId = (
+      await db
+        .prepare(
+          'INSERT INTO recipes(groupId,name,foodId,description,htmlContent) VALUES(?,?,?,?,?)'
+        )
+        .run(g, name, primary.id, description, instructions)
+    ).lastInsertRowid;
   }
   const add = db.prepare('INSERT INTO recipe_ingredients(recipeId,foodId) VALUES(?,?)');
-  for (const foodId of ingredients) add.run(recipeId, foodId);
-  return result(old ? '00370' : '00357', getRecipes(db, g, { recipeId })[0]);
+  for (const foodId of ingredients) await add.run(recipeId, foodId);
+  return result(old ? '00370' : '00357', (await getRecipes(db, g, { recipeId }))[0]);
 }
 
-export function kitchen(ctx) {
-  if (ctx.path === 'meal') return meals(ctx);
-  if (['recipe', 'recipe/suggestions'].includes(ctx.path)) return recipes(ctx);
+export async function kitchen(ctx) {
+  if (ctx.path === 'meal') return await meals(ctx);
+  if (['recipe', 'recipe/suggestions'].includes(ctx.path)) return await recipes(ctx);
 }

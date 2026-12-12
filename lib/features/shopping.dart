@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../design.dart';
 import 'common.dart';
+import 'photo.dart';
+import 'food_picker.dart';
 
 class ShoppingPage extends StatefulWidget {
   const ShoppingPage({super.key, required this.api});
@@ -83,8 +86,23 @@ class _ShoppingPageState extends LoadedPage<ShoppingPage, List<List<RowData>>> {
     List<RowData> tasks, [
     RowData? task,
   ]) async {
-    final edit = task != null;
-    final item = task ?? {};
+    if (task == null) {
+      final changed = await showModalBottomSheet<bool>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        backgroundColor: Theme.of(context).colorScheme.surface,
+        builder: (_) => FoodPicker(
+          api: api,
+          listId: list['id'],
+          foods: foods,
+          usedNames: tasks.map((t) => str(t, 'foodName')).toSet(),
+        ),
+      );
+      if (changed == true) reload();
+      return;
+    }
+    final item = task;
     final used = tasks
         .where((t) => t['id'] != item['id'])
         .map((t) => t['foodName'])
@@ -101,7 +119,7 @@ class _ShoppingPageState extends LoadedPage<ShoppingPage, List<List<RowData>>> {
     }
     final changed = await editEntry(
       context,
-      edit ? 'Sửa món cần mua' : 'Thêm món cần mua',
+      'Sửa món cần mua',
       [
         EntryField(
           'foodName',
@@ -114,22 +132,15 @@ class _ShoppingPageState extends LoadedPage<ShoppingPage, List<List<RowData>>> {
           'quantity',
           'Số lượng',
           type: FieldType.number,
-          value: edit ? amount(item['quantity']) : '1',
+          value: amount(item['quantity']),
         ),
       ],
       (v) async {
-        if (edit) {
-          await api.put('shopping/task', {
-            'taskId': item['id'],
-            'newFoodName': v['foodName'],
-            'newQuantity': v['quantity'],
-          });
-        } else {
-          await api.post('shopping/task', {
-            'listId': list['id'],
-            'tasks': [v],
-          });
-        }
+        await api.put('shopping/task', {
+          'taskId': item['id'],
+          'newFoodName': v['foodName'],
+          'newQuantity': v['quantity'],
+        });
       },
     );
     if (changed) reload();
@@ -148,14 +159,13 @@ class _ShoppingPageState extends LoadedPage<ShoppingPage, List<List<RowData>>> {
     List<RowData> members,
     bool expanded,
   ) {
+    final foodMap = {for (final f in foods) str(f, 'name'): f};
     final count = tasks.where((t) => t['purchased'] == true).length;
+    final total = tasks.length;
+    final progress = total == 0 ? 0.0 : count / total;
     final editable =
         leader || str(list, 'assignToUsername') == str(api.user, 'username');
-    final lines = [
-      shortDate(str(list, 'date')),
-      str(list, 'assignToUsername'),
-      '$count/${tasks.length} đã mua',
-    ].where((s) => s.isNotEmpty);
+    final assignee = str(list, 'assignToUsername');
     return Card(
       clipBehavior: Clip.antiAlias,
       margin: const EdgeInsets.only(bottom: 12),
@@ -164,62 +174,177 @@ class _ShoppingPageState extends LoadedPage<ShoppingPage, List<List<RowData>>> {
         initiallyExpanded: expanded,
         shape: const Border(),
         collapsedShape: const Border(),
-        leading: const Icon(Icons.shopping_basket_outlined),
-        title: Text(
-          str(list, 'name'),
-          style: const TextStyle(fontWeight: FontWeight.w600),
+        leading: Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: total > 0 && count == total
+                ? softGreen
+                : const Color(0xfff3e5d8),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(
+            total > 0 && count == total
+                ? Icons.check_circle_rounded
+                : Icons.shopping_basket_rounded,
+            color: total > 0 && count == total
+                ? forest
+                : const Color(0xff99613f),
+          ),
         ),
-        subtitle: Text(lines.join(' · ')),
+        title: Row(
+          children: [
+            Expanded(
+              child: Text(
+                str(list, 'name'),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 16,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+              decoration: BoxDecoration(
+                color: total > 0 && count == total ? forest : softGreen,
+                borderRadius: BorderRadius.circular(99),
+              ),
+              child: Text(
+                '$count/$total',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: total > 0 && count == total ? Colors.white : forest,
+                ),
+              ),
+            ),
+          ],
+        ),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(
+                    Icons.calendar_today_outlined,
+                    size: 13,
+                    color: muted,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    shortDate(str(list, 'date')),
+                    style: const TextStyle(fontSize: 12, color: muted),
+                  ),
+                  if (assignee.isNotEmpty) ...[
+                    const SizedBox(width: 10),
+                    const Icon(Icons.person_outline, size: 14, color: muted),
+                    const SizedBox(width: 3),
+                    Expanded(
+                      child: Text(
+                        '@$assignee',
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12, color: muted),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              if (total > 0) ...[
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(99),
+                  child: LinearProgressIndicator(
+                    value: progress,
+                    minHeight: 5,
+                    backgroundColor: const Color(0xffe9eee9),
+                    color: forest,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
         children: [
           if (str(list, 'note').isNotEmpty)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: Text(str(list, 'note')),
+                child: Text(
+                  str(list, 'note'),
+                  style: const TextStyle(color: muted, fontSize: 13),
+                ),
               ),
             ),
           if (tasks.isEmpty)
-            const ListTile(
-              dense: true,
-              title: Text('Danh sách này chưa có món cần mua.'),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+              child: Text(
+                'Chưa có món nào.',
+                style: TextStyle(color: muted, fontSize: 13),
+              ),
             ),
           for (final t in tasks)
-            ListTile(
-              leading: Checkbox(
-                value: t['purchased'] == true,
-                onChanged: busy
-                    ? null
-                    : (v) => change(
-                        () => api.put('shopping/task', {
-                          'taskId': t['id'],
-                          'purchased': v,
-                        }),
+            Builder(
+              builder: (context) {
+                final food = foodMap[str(t, 'foodName')];
+                final done = t['purchased'] == true;
+                return ListTile(
+                  leading: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Checkbox(
+                        value: done,
+                        onChanged: busy
+                            ? null
+                            : (v) => change(
+                                () => api.put('shopping/task', {
+                                  'taskId': t['id'],
+                                  'purchased': v,
+                                }),
+                              ),
                       ),
-              ),
-              title: Text(
-                str(t, 'foodName'),
-                style: TextStyle(
-                  decoration: t['purchased'] == true
-                      ? TextDecoration.lineThrough
-                      : null,
-                ),
-              ),
-              subtitle: Text('${amount(t['quantity'])} ${str(t, 'unitName')}'),
-              trailing: RowMenu(
-                edit: () => taskForm(list, foods, tasks, t),
-                remove: () => removeItem(str(t, 'foodName'), 'shopping/task', {
-                  'taskId': t['id'],
-                }),
-              ),
+                      foodVisual(
+                        image: food?['image'] as String?,
+                        category: food?['foodCategoryName']?.toString() ?? '',
+                        name: str(t, 'foodName'),
+                        size: 40,
+                      ),
+                    ],
+                  ),
+                  title: Text(
+                    str(t, 'foodName'),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: done ? muted : ink,
+                      decoration: done ? TextDecoration.lineThrough : null,
+                    ),
+                  ),
+                  subtitle: Text(
+                    '${amount(t['quantity'])} ${str(t, 'unitName')}',
+                    style: const TextStyle(fontSize: 13, color: muted),
+                  ),
+                  trailing: RowMenu(
+                    edit: () => taskForm(list, foods, tasks, t),
+                    remove: () => removeItem(
+                      str(t, 'foodName'),
+                      'shopping/task',
+                      {'taskId': t['id']},
+                    ),
+                  ),
+                );
+              },
             ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            padding: const EdgeInsets.fromLTRB(14, 6, 10, 12),
             child: Row(
               children: [
-                TextButton.icon(
+                OutlinedButton.icon(
                   onPressed: () => taskForm(list, foods, tasks),
-                  icon: const Icon(Icons.add),
+                  icon: const Icon(Icons.add, size: 18),
                   label: const Text('Thêm món'),
                 ),
                 const Spacer(),
@@ -243,6 +368,11 @@ class _ShoppingPageState extends LoadedPage<ShoppingPage, List<List<RowData>>> {
   @override
   Widget build(BuildContext context) => FeatureBody(
     'Đi chợ',
+    banner: const VisualBanner(
+      asset: 'assets/banner_shopping.jpg',
+      badge: 'Gia đình cùng đi chợ',
+      title: 'Danh sách mua sắm',
+    ),
     children: [
       ready((bundle) {
         final [all, allTasks, foods, members] = bundle;
@@ -268,7 +398,7 @@ class _ShoppingPageState extends LoadedPage<ShoppingPage, List<List<RowData>>> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Wrap(
-                  spacing: 6,
+                  spacing: 8,
                   children: [
                     for (final f in ['Tất cả', 'Hôm nay', 'Được giao'])
                       ChoiceChip(
@@ -285,16 +415,19 @@ class _ShoppingPageState extends LoadedPage<ShoppingPage, List<List<RowData>>> {
                 ),
               ],
             ),
-            SectionTitle('Danh sách mua sắm', count: lists.length),
+            const SizedBox(height: 14),
             if (lists.isEmpty)
               EmptyPanel(
-                icon: Icons.shopping_basket_outlined,
+                icon: Icons.shopping_basket_rounded,
+                imageAsset: 'assets/banner_shopping.jpg',
                 title: all.isEmpty
                     ? 'Chưa có danh sách mua sắm'
-                    : 'Chưa có danh sách phù hợp',
-                detail: all.isEmpty
-                    ? 'Tạo danh sách và chọn người đi chợ cho gia đình.'
-                    : null,
+                    : 'Không có danh sách phù hợp',
+                action: FilledButton.icon(
+                  onPressed: () => listForm(members),
+                  icon: const Icon(Icons.add),
+                  label: const Text('Tạo danh sách'),
+                ),
               ),
             for (final list in lists)
               listCard(

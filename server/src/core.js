@@ -1,32 +1,16 @@
-import { DatabaseSync } from 'node:sqlite';
-import { mkdirSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { connectDatabase } from './database.js';
 
 export function fail(status, code, message) {
   throw Object.assign(new Error(message), { status, code });
 }
 
-export function openDb(
-  filename = process.env.DB_PATH || fileURLToPath(new URL('../data/dicho.sqlite', import.meta.url)),
-) {
-  if (filename !== ':memory:') mkdirSync(dirname(resolve(filename)), { recursive: true });
-  const db = new DatabaseSync(filename);
-  db.exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL;');
-  return db;
+export function openDb(connectionString = process.env.DATABASE_URL) {
+  return connectDatabase(connectionString);
 }
 
-// All operations inside a transaction use the same synchronous SQLite connection.
-export function transaction(db, work) {
-  db.exec('BEGIN IMMEDIATE');
-  try {
-    const result = work();
-    db.exec('COMMIT');
-    return result;
-  } catch (error) {
-    db.exec('ROLLBACK');
-    throw error;
-  }
+// All operations inside a transaction share one PostgreSQL connection.
+export async function transaction(db, work) {
+  return db.transaction(work);
 }
 
 const maxBytes = 2 * 1024 * 1024;
@@ -75,7 +59,10 @@ export async function readBody(req) {
           fail(400, '00158', 'Ảnh phải là JPEG, PNG hoặc WebP và dưới 1 MB.');
         }
         body.image =
-          'data:' + value.type + ';base64,' + Buffer.from(await value.arrayBuffer()).toString('base64');
+          'data:' +
+          value.type +
+          ';base64,' +
+          Buffer.from(await value.arrayBuffer()).toString('base64');
       }
     }
     return body;
