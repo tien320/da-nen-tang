@@ -8,6 +8,9 @@ if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
 }
 
+val demoSigningFile = System.getenv("DICHO_DEMO_KEYSTORE_PATH")?.let { file(it) }
+    ?: file("demo-signing.keystore")
+
 android {
     namespace = "vn.it4788.dicho"
     compileSdk = flutter.compileSdkVersion
@@ -33,11 +36,22 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (demoSigningFile.exists()) {
+            create("demoRelease") {
+                storeFile = demoSigningFile
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (demoSigningFile.exists()) "demoRelease" else "debug")
         }
     }
 }
