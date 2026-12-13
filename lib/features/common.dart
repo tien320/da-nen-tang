@@ -54,39 +54,44 @@ abstract class LoadedPage<T extends StatefulWidget, D> extends State<T> {
     }
   }
 
-  Widget ready(Widget Function(D) child) => FutureBuilder<D>(
-    future: data,
-    builder: (context, snapshot) {
-      if (snapshot.connectionState != ConnectionState.done) {
-        return const Padding(
-          padding: EdgeInsets.all(48),
-          child: Center(child: CircularProgressIndicator()),
-        );
-      }
-      if (snapshot.hasError) {
-        return EmptyPanel(
-          icon: Icons.cloud_off_outlined,
-          title: 'Chưa tải được dữ liệu',
-          detail: snapshot.error.toString(),
-          action: TextButton(onPressed: reload, child: const Text('Thử lại')),
-        );
-      }
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Align(
-            alignment: Alignment.centerRight,
-            child: IconButton(
-              tooltip: 'Cập nhật dữ liệu',
-              onPressed: reload,
-              icon: const Icon(Icons.refresh),
-            ),
-          ),
-          child(snapshot.data as D),
-        ],
+  Widget ready(Widget Function(D) child, {bool showRefresh = true}) =>
+      FutureBuilder<D>(
+        future: data,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const Padding(
+              padding: EdgeInsets.all(48),
+              child: Center(child: CircularProgressIndicator()),
+            );
+          }
+          if (snapshot.hasError) {
+            return EmptyPanel(
+              icon: Icons.cloud_off_outlined,
+              title: 'Chưa tải được dữ liệu',
+              detail: snapshot.error.toString(),
+              action: TextButton(
+                onPressed: reload,
+                child: const Text('Thử lại'),
+              ),
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (showRefresh)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: IconButton(
+                    tooltip: 'Cập nhật dữ liệu',
+                    onPressed: reload,
+                    icon: const Icon(Icons.refresh),
+                  ),
+                ),
+              child(snapshot.data as D),
+            ],
+          );
+        },
       );
-    },
-  );
 }
 
 void message(BuildContext context, String text) {
@@ -101,11 +106,13 @@ class FeatureBody extends StatelessWidget {
     super.key,
     this.action,
     this.banner,
+    this.showHeader = true,
     required this.children,
   });
   final String title;
   final Widget? action;
   final Widget? banner;
+  final bool showHeader;
   final List<Widget> children;
   @override
   Widget build(BuildContext context) => ListView(
@@ -123,7 +130,7 @@ class FeatureBody extends StatelessWidget {
               if (banner != null) ...[
                 banner!,
                 const SizedBox(height: 18),
-              ] else ...[
+              ] else if (showHeader) ...[
                 Wrap(
                   alignment: WrapAlignment.spaceBetween,
                   crossAxisAlignment: WrapCrossAlignment.center,
@@ -217,9 +224,8 @@ class EmptyPanel extends StatelessWidget {
             const SizedBox(height: 14),
             Text(
               title,
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w700),
               textAlign: TextAlign.center,
             ),
             if (detail != null)
@@ -231,10 +237,7 @@ class EmptyPanel extends StatelessWidget {
                   style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
                 ),
               ),
-            if (action != null) ...[
-              const SizedBox(height: 12),
-              action!,
-            ],
+            if (action != null) ...[const SizedBox(height: 12), action!],
           ],
         ),
       ),
@@ -258,15 +261,27 @@ class SearchBox extends StatelessWidget {
 }
 
 class RowMenu extends StatelessWidget {
-  const RowMenu({super.key, required this.edit, required this.remove});
+  const RowMenu({
+    super.key,
+    required this.edit,
+    required this.remove,
+    this.receive,
+  });
   final VoidCallback edit, remove;
+  final VoidCallback? receive;
   @override
   Widget build(BuildContext context) => PopupMenuButton<String>(
     tooltip: 'Tùy chọn',
-    onSelected: (s) => s == 'edit' ? edit() : remove(),
-    itemBuilder: (context) => const [
-      PopupMenuItem(value: 'edit', child: Text('Chỉnh sửa')),
-      PopupMenuItem(value: 'remove', child: Text('Xóa')),
+    onSelected: (s) => s == 'edit'
+        ? edit()
+        : s == 'stock'
+        ? receive?.call()
+        : remove(),
+    itemBuilder: (context) => [
+      if (receive != null)
+        const PopupMenuItem(value: 'stock', child: Text('Nhập vào tủ lạnh')),
+      const PopupMenuItem(value: 'edit', child: Text('Chỉnh sửa')),
+      const PopupMenuItem(value: 'remove', child: Text('Xóa')),
     ],
   );
 }

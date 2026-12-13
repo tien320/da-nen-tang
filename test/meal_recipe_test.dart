@@ -12,13 +12,14 @@ class MealApi extends Api {
   @override
   Future<dynamic> get(String path, [Map<String, String>? query]) async {
     if (path == 'shopping' || path == 'notifications') return [];
+    if (path == 'recipe/categories' || path == 'food/unit') return [];
     if (path == 'meal') return plans;
     if (path == 'food') {
       return [
         {'name': 'Trứng', 'foodCategoryName': 'Trứng', 'unitName': 'quả'},
       ];
     }
-    return [
+    final recipes = [
       {
         'id': 7,
         'name': 'Trứng chiên',
@@ -29,8 +30,22 @@ class MealApi extends Api {
         'ingredients': ['Trứng'],
         'ingredientCount': 1,
         'availableCount': 1,
+        'canCook': true,
+      },
+      {
+        'id': 8,
+        'name': 'Trứng hấp sữa',
+        'foodName': 'Trứng',
+        'description': 'Món phụ',
+        'htmlContent': 'Đánh trứng với sữa.\nHấp chín.',
+        'missingIngredients': ['Sữa tươi'],
+        'ingredients': ['Trứng', 'Sữa tươi'],
+        'ingredientCount': 2,
+        'availableCount': 1,
       },
     ];
+    if (path.startsWith('recipe/7')) return recipes.first;
+    return recipes;
   }
 
   @override
@@ -64,13 +79,27 @@ void main() {
       await tester.tap(find.text('Công thức').first);
       await tester.pumpAndSettle();
       expect(find.text('Công thức nấu ăn'), findsOneWidget);
+      expect(find.text('Trứng hấp sữa'), findsOneWidget);
       await tester.tap(find.text('Đủ nguyên liệu'));
       await tester.pumpAndSettle();
+      expect(find.text('Trứng hấp sữa'), findsNothing);
       await tester.ensureVisible(find.text('Trứng chiên'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Trứng chiên'));
       await tester.pumpAndSettle();
       expect(find.text('Đánh trứng.'), findsOneWidget);
       expect(find.text('Chiên trứng.'), findsOneWidget);
+      final schedule = find.text('Lên lịch món này');
+      await tester.ensureVisible(schedule);
+      await tester.pumpAndSettle();
+      await tester.tap(schedule);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Lưu'));
+      await tester.tap(find.text('Lưu'));
+      await tester.pumpAndSettle();
+      expect(api.saved?['recipeId'], 7);
+      expect(find.text('Lịch ăn'), findsOneWidget);
+      expect(find.text('Trứng chiên'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }

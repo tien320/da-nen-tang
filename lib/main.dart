@@ -10,6 +10,7 @@ import 'auth.dart';
 import 'design.dart';
 import 'features/fridge.dart';
 import 'features/meals.dart';
+import 'features/recipes.dart';
 import 'features/reports.dart';
 import 'features/shopping.dart';
 import 'overview.dart';
@@ -160,7 +161,8 @@ class _HomeShellState extends State<HomeShell> {
     0 => DashboardPage(api: api, navigate: navigate),
     1 => ShoppingPage(api: api),
     2 => FridgePage(api: api),
-    3 || 7 => MealsPage(
+    7 => CookbookPage(api: api, openMeals: () => navigate(3)),
+    3 => MealsPage(
       api: api,
       initialCookbook: selected == 7,
       onModeChanged: (recipes) => navigate(recipes ? 7 : 3),

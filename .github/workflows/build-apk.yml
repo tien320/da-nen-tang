@@ -25,20 +25,32 @@ jobs:
           flutter-version: '3.47.9'
           channel: stable
           cache: true
+      - name: Prepare stable demo signing key
+        env:
+          DEMO_KEYSTORE: ${{ secrets.DICHO_DEMO_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$DEMO_KEYSTORE"
+          mkdir -p "$HOME/.android"
+          printf '%s' "$DEMO_KEYSTORE" | base64 --decode > "$HOME/.android/debug.keystore"
+          chmod 600 "$HOME/.android/debug.keystore"
       - name: Build APK using Vercel API
         id: build
         run: |
           flutter pub get
+          flutter analyze
+          flutter test
           flutter build apk --release --dart-define=API_BASE_URL=https://dicho-six.vercel.app/it4788
       - name: Verify APK signature and checksum
         run: |
           signer="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
           "$signer" verify --verbose --print-certs build/app/outputs/flutter-apk/app-release.apk
-          sha256sum build/app/outputs/flutter-apk/app-release.apk
+          sha256sum build/app/outputs/flutter-apk/app-release.apk | tee build/app/outputs/flutter-apk/app-release.apk.sha256
       - uses: actions/upload-artifact@v4
         if: always() && steps.build.outcome == 'success'
         with:
           name: dicho-vercel-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: |
+            build/app/outputs/flutter-apk/app-release.apk
+            build/app/outputs/flutter-apk/app-release.apk.sha256
           if-no-files-found: error
           retention-days: 14

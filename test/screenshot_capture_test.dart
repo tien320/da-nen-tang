@@ -87,9 +87,8 @@ void main() {
       final data = await image.toByteData(format: ui.ImageByteFormat.png);
       return data!.buffer.asUint8List();
     });
-    final out = File(
-      r'C:\Users\PC\.gemini\antigravity\brain\6d560c8d-2da2-4a26-988e-941bc0358373\before_them_mon.png',
-    );
+    final out = File('build/qa/shopping-form-360.png');
+    await tester.runAsync(() => out.parent.create(recursive: true));
     await tester.runAsync(() => out.writeAsBytes(bytes!));
   });
 }

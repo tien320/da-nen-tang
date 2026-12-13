@@ -164,7 +164,9 @@ class _ShoppingPageState extends LoadedPage<ShoppingPage, List<List<RowData>>> {
     final total = tasks.length;
     final progress = total == 0 ? 0.0 : count / total;
     final editable =
-        leader || str(list, 'assignToUsername') == str(api.user, 'username');
+        leader ||
+        list['creatorId'] == api.user['id'] ||
+        str(list, 'assignToUsername') == str(api.user, 'username');
     final assignee = str(list, 'assignToUsername');
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -328,6 +330,42 @@ class _ShoppingPageState extends LoadedPage<ShoppingPage, List<List<RowData>>> {
                     style: const TextStyle(fontSize: 13, color: muted),
                   ),
                   trailing: RowMenu(
+                    receive: done
+                        ? () async {
+                            final saved = await editEntry(
+                              context,
+                              'Nhập vào tủ lạnh',
+                              [
+                                EntryField(
+                                  'useWithin',
+                                  'Hạn dùng',
+                                  type: FieldType.day,
+                                  value: isoDay(
+                                    DateTime.now().add(const Duration(days: 3)),
+                                  ),
+                                ),
+                                const EntryField(
+                                  'location',
+                                  'Vị trí',
+                                  optional: true,
+                                ),
+                              ],
+                              (v) async {
+                                await api.post(
+                                  'shopping/task/${t['id']}/stock',
+                                  v,
+                                );
+                              },
+                            );
+                            if (saved && mounted) {
+                              message(
+                                this.context,
+                                'Đã nhập tủ. Nếu nhập thêm, tủ giữ hạn dùng sớm nhất.',
+                              );
+                              reload();
+                            }
+                          }
+                        : null,
                     edit: () => taskForm(list, foods, tasks, t),
                     remove: () => removeItem(
                       str(t, 'foodName'),
@@ -348,6 +386,15 @@ class _ShoppingPageState extends LoadedPage<ShoppingPage, List<List<RowData>>> {
                   label: const Text('Thêm món'),
                 ),
                 const Spacer(),
+                IconButton(
+                  tooltip: 'Sao chép danh sách',
+                  onPressed: () => change(
+                    () => api.post('shopping/${list['id']}/copy', {
+                      'date': isoDay(DateTime.now()),
+                    }),
+                  ),
+                  icon: const Icon(Icons.copy_outlined),
+                ),
                 if (editable)
                   RowMenu(
                     edit: () => listForm(members, list),
