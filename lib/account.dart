@@ -155,11 +155,18 @@ class _AccountPageState extends State<AccountPage> {
                       color: softGreen,
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    child: const Icon(Icons.person_rounded, color: forest, size: 28),
+                    child: const Icon(
+                      Icons.person_rounded,
+                      color: forest,
+                      size: 28,
+                    ),
                   ),
               title: Text(
                 u['name'] ?? '',
-                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 16,
+                ),
               ),
               subtitle: Text(
                 "@${u['username']} · ${u['email']}",
@@ -189,7 +196,10 @@ class _AccountPageState extends State<AccountPage> {
                         }),
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size(0, 36),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
                   ),
                   icon: const Icon(Icons.person_add_alt, size: 17),
                   label: const Text('Thêm'),
@@ -279,7 +289,10 @@ class _AccountPageState extends State<AccountPage> {
             child: Column(
               children: [
                 ListTile(
-                  leading: const Icon(Icons.manage_accounts_outlined, color: forest),
+                  leading: const Icon(
+                    Icons.manage_accounts_outlined,
+                    color: forest,
+                  ),
                   title: const Text('Sửa hồ sơ'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => edit(
@@ -295,7 +308,10 @@ class _AccountPageState extends State<AccountPage> {
                 ),
                 const Divider(height: 1),
                 ListTile(
-                  leading: const Icon(Icons.add_a_photo_outlined, color: forest),
+                  leading: const Icon(
+                    Icons.add_a_photo_outlined,
+                    color: forest,
+                  ),
                   title: const Text('Đổi ảnh đại diện'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: working
@@ -327,12 +343,28 @@ class _AccountPageState extends State<AccountPage> {
                 if (ExpiryPush.supported) ...[
                   const Divider(height: 1),
                   SwitchListTile(
-                    secondary: const Icon(Icons.notifications_outlined, color: forest),
+                    secondary: const Icon(
+                      Icons.notifications_outlined,
+                      color: forest,
+                    ),
                     title: const Text('Nhắc thực phẩm sắp hết hạn'),
+                    subtitle: Text(
+                      pushOn
+                          ? 'Thiết bị đã đăng ký nhận nhắc hạn'
+                          : 'Chưa đăng ký trên thiết bị này',
+                    ),
                     value: pushOn,
                     onChanged: working
                         ? null
-                        : (v) => act(v ? widget.enablePush : widget.push.disable),
+                        : (v) =>
+                              act(v ? widget.enablePush : widget.push.disable),
+                  ),
+                  TextButton.icon(
+                    onPressed: working
+                        ? null
+                        : () => act(widget.push.openSettings),
+                    icon: const Icon(Icons.settings_outlined),
+                    label: const Text('Mở cài đặt thông báo'),
                   ),
                 ],
               ],

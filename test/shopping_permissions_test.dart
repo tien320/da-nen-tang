@@ -31,7 +31,48 @@ class ShoppingPermissionApi extends Api {
       };
 }
 
+class ReceivedShoppingApi extends ShoppingPermissionApi {
+  ReceivedShoppingApi() : super(2);
+  @override
+  Future<dynamic> get(String path, [Map<String, String>? query]) async {
+    if (path == 'shopping/task') {
+      return [
+        {
+          'id': 7,
+          'listId': 1,
+          'foodName': 'Trứng',
+          'quantity': 6,
+          'unitName': 'quả',
+          'purchased': true,
+          'received': true,
+        },
+      ];
+    }
+    return super.get(path, query);
+  }
+}
+
 void main() {
+  testWidgets(
+    'Received purchases remain completed and cannot be stocked again',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildTheme(),
+          home: Scaffold(body: ShoppingPage(api: ReceivedShoppingApi())),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('1/1'), findsOneWidget);
+      if (find.text('Thêm món').evaluate().isEmpty) {
+        await tester.tap(find.text('Danh sách gia đình'));
+        await tester.pumpAndSettle();
+      }
+      expect(find.byTooltip('Hoàn tất đi chợ'), findsNothing);
+      expect(find.byTooltip('Đã nhập tủ lạnh'), findsOneWidget);
+      expect(tester.widget<Checkbox>(find.byType(Checkbox)).onChanged, isNull);
+    },
+  );
   for (final creatorId in [2, 3]) {
     testWidgets('Shopping controls respect creator $creatorId at 360px', (
       tester,

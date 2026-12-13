@@ -26,7 +26,8 @@ Widget recipeImage(RowData recipe, {double height = 160}) {
             height: height,
             width: double.infinity,
             fit: BoxFit.cover,
-            semanticLabel:images.first['alt_text'] as String? ?? str(recipe,'name'),
+            semanticLabel:
+                images.first['alt_text'] as String? ?? str(recipe, 'name'),
             errorBuilder: (_, _, _) => fallback(),
             loadingBuilder: (_, child, progress) =>
                 progress == null ? child : fallback(),
@@ -118,7 +119,9 @@ class _CookbookState extends LoadedPage<CookbookPage, List<List<RowData>>> {
             .where((r) => !favorite || r['favorite'] == true)
             .where((r) => !readyOnly || r['canCook'] == true)
             .where(
-              (r) => !suggestions || ((r['availableCount'] ?? 0) as num) > 0,
+              (r) =>
+                  !suggestions ||
+                  ((r['presentCount'] ?? r['availableCount'] ?? 0) as num) > 0,
             )
             .where(
               (r) =>
@@ -327,9 +330,14 @@ class RecipeDetailPage extends StatefulWidget {
     required this.recipeId,
     required this.openMeals,
     this.edit,
+    this.mealId,
+    this.initialServings,
+    this.initialCompleted = false,
   });
   final Api api;
   final int recipeId;
+  final int? mealId, initialServings;
+  final bool initialCompleted;
   final VoidCallback openMeals;
   final Future<void> Function()? edit;
   @override
@@ -338,6 +346,14 @@ class RecipeDetailPage extends StatefulWidget {
 
 class _RecipeDetailState extends LoadedPage<RecipeDetailPage, RowData> {
   int? servings;
+  bool mealCompleted = false;
+  @override
+  void initState() {
+    super.initState();
+    servings = widget.initialServings;
+    mealCompleted = widget.initialCompleted;
+  }
+
   int? cookingId;
   int currentStep = 0;
   String? operationKey;
@@ -455,12 +471,20 @@ class _RecipeDetailState extends LoadedPage<RecipeDetailPage, RowData> {
   Future<void> start(RowData r) => change(() async {
     operationKey ??=
         'cook-${DateTime.now().microsecondsSinceEpoch}-${widget.recipeId}';
-    final c = await widget.api.post('cooking', {
-      'recipeId': widget.recipeId,
-      'servings': servings ?? r['servings'],
-      'idempotencyKey': operationKey,
-    });
-    if (mounted) setState(() => cookingId = c['id'] as int);
+    final c = await widget.api.post(
+      widget.mealId == null ? 'cooking' : 'meal/${widget.mealId}/cook',
+      {
+        'recipeId': widget.recipeId,
+        'servings': servings ?? r['servings'],
+        'idempotencyKey': operationKey,
+      },
+    );
+    if (mounted) {
+      setState(() {
+        mealCompleted = c['status'] == 'completed';
+        cookingId = mealCompleted ? null : c['id'] as int;
+      });
+    }
   });
   Future<void> complete() async {
     final approved = await showDialog<bool>(
@@ -489,6 +513,7 @@ class _RecipeDetailState extends LoadedPage<RecipeDetailPage, RowData> {
         if (mounted) {
           setState(() {
             cookingId = null;
+            if (widget.mealId != null) mealCompleted = true;
             operationKey = null;
             seconds = 0;
           });
@@ -719,7 +744,7 @@ class _RecipeDetailState extends LoadedPage<RecipeDetailPage, RowData> {
                     label: const Text('Mua phần thiếu'),
                   ),
                   FilledButton.icon(
-                    onPressed: busy || r['quantified'] != true
+                    onPressed: busy || mealCompleted || r['quantified'] != true
                         ? null
                         : cookingId == null
                         ? () => start(r)
@@ -728,7 +753,11 @@ class _RecipeDetailState extends LoadedPage<RecipeDetailPage, RowData> {
                       cookingId == null ? Icons.play_arrow : Icons.done,
                     ),
                     label: Text(
-                      cookingId == null ? 'Bắt đầu nấu' : 'Đã nấu xong',
+                      mealCompleted
+                          ? 'Bữa ăn đã nấu'
+                          : cookingId == null
+                          ? 'Bắt đầu nấu'
+                          : 'Đã nấu xong',
                     ),
                   ),
                 ],

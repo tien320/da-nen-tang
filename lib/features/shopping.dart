@@ -4,6 +4,7 @@ import '../api.dart';
 import '../design.dart';
 import 'common.dart';
 import 'photo.dart';
+import 'quick_food.dart';
 import 'food_picker.dart';
 
 class ShoppingPage extends StatefulWidget {
@@ -300,7 +301,7 @@ class _ShoppingPageState extends LoadedPage<ShoppingPage, List<List<RowData>>> {
                     children: [
                       Checkbox(
                         value: done,
-                        onChanged: busy
+                        onChanged: busy || t['received'] == true
                             ? null
                             : (v) => change(
                                 () => api.put('shopping/task', {
@@ -329,50 +330,64 @@ class _ShoppingPageState extends LoadedPage<ShoppingPage, List<List<RowData>>> {
                     '${amount(t['quantity'])} ${str(t, 'unitName')}',
                     style: const TextStyle(fontSize: 13, color: muted),
                   ),
-                  trailing: RowMenu(
-                    receive: done
-                        ? () async {
-                            final saved = await editEntry(
-                              context,
-                              'Nhập vào tủ lạnh',
-                              [
-                                EntryField(
-                                  'useWithin',
-                                  'Hạn dùng',
-                                  type: FieldType.day,
-                                  value: isoDay(
-                                    DateTime.now().add(const Duration(days: 3)),
-                                  ),
-                                ),
-                                const EntryField(
-                                  'location',
-                                  'Vị trí',
-                                  optional: true,
-                                ),
-                              ],
-                              (v) async {
-                                await api.post(
-                                  'shopping/task/${t['id']}/stock',
-                                  v,
-                                );
-                              },
-                            );
-                            if (saved && mounted) {
-                              message(
-                                this.context,
-                                'Đã nhập tủ. Nếu nhập thêm, tủ giữ hạn dùng sớm nhất.',
-                              );
-                              reload();
-                            }
-                          }
-                        : null,
-                    edit: () => taskForm(list, foods, tasks, t),
-                    remove: () => removeItem(
-                      str(t, 'foodName'),
-                      'shopping/task',
-                      {'taskId': t['id']},
-                    ),
-                  ),
+                  trailing: t['received'] == true
+                      ? const Tooltip(
+                          message: 'Đã nhập tủ lạnh',
+                          child: Icon(Icons.inventory_2_outlined),
+                        )
+                      : RowMenu(
+                          receive: done && t['received'] != true
+                              ? () async {
+                                  final saved = await editEntry(
+                                    context,
+                                    'Nhập vào tủ lạnh',
+                                    [
+                                      EntryField(
+                                        'useWithin',
+                                        'Hạn dùng',
+                                        optional: true,
+                                        suggest: (v) => suggestExpiry(
+                                          context,
+                                          api,
+                                          foods,
+                                          {...v, 'foodName': t['foodName']},
+                                        ),
+                                        type: FieldType.day,
+                                        value: isoDay(
+                                          DateTime.now().add(
+                                            const Duration(days: 3),
+                                          ),
+                                        ),
+                                      ),
+                                      const EntryField(
+                                        'location',
+                                        'Vị trí',
+                                        optional: true,
+                                      ),
+                                    ],
+                                    (v) async {
+                                      await api.post(
+                                        'shopping/task/${t['id']}/stock',
+                                        v,
+                                      );
+                                    },
+                                  );
+                                  if (saved && mounted) {
+                                    message(
+                                      this.context,
+                                      'Đã nhập tủ. Nếu nhập thêm, tủ giữ hạn dùng sớm nhất.',
+                                    );
+                                    reload();
+                                  }
+                                }
+                              : null,
+                          edit: () => taskForm(list, foods, tasks, t),
+                          remove: () => removeItem(
+                            str(t, 'foodName'),
+                            'shopping/task',
+                            {'taskId': t['id']},
+                          ),
+                        ),
                 );
               },
             ),
@@ -386,6 +401,79 @@ class _ShoppingPageState extends LoadedPage<ShoppingPage, List<List<RowData>>> {
                   label: const Text('Thêm món'),
                 ),
                 const Spacer(),
+                if (editable &&
+                    tasks.any(
+                      (t) => t['purchased'] == true && t['received'] != true,
+                    ))
+                  IconButton(
+                    tooltip: 'Hoàn tất đi chợ',
+                    icon: const Icon(Icons.inventory_2_outlined),
+                    onPressed: () async {
+                      final items = <Map<String, dynamic>>[];
+                      for (final task in tasks.where(
+                        (t) => t['purchased'] == true && t['received'] != true,
+                      )) {
+                        if (!mounted) return;
+                        final ok = await editEntry(
+                          context,
+                          'Nhập ${task['foodName']}',
+                          [
+                            EntryField(
+                              'useWithin',
+                              'Hạn sử dụng',
+                              optional: true,
+                              suggest: (v) => suggestExpiry(
+                                context,
+                                api,
+                                foods,
+                                {...v, 'foodName': task['foodName']},
+                              ),
+                              type: FieldType.day,
+                              value: isoDay(
+                                DateTime.now().add(const Duration(days: 3)),
+                              ),
+                            ),
+                            const EntryField(
+                              'location',
+                              'Vị trí bảo quản',
+                              optional: true,
+                            ),
+                          ],
+                          (v) async {
+                            items.add({'taskId': task['id'], ...v});
+                          },
+                        );
+                        if (!ok) return;
+                      }
+                      if (!mounted) return;
+                      final confirmed = await showDialog<bool>(
+                        context: context,
+                        builder: (c) => AlertDialog(
+                          title: const Text('Hoàn tất đi chợ?'),
+                          content: Text(
+                            'Nhập ${items.length} món đã mua vào tủ lạnh. Món chưa mua vẫn ở lại danh sách.',
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(c, false),
+                              child: const Text('Hủy'),
+                            ),
+                            FilledButton(
+                              onPressed: () => Navigator.pop(c, true),
+                              child: const Text('Nhập tủ'),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (confirmed == true) {
+                        await change(
+                          () => api.post('shopping/${list['id']}/complete', {
+                            'items': items,
+                          }),
+                        );
+                      }
+                    },
+                  ),
                 IconButton(
                   tooltip: 'Sao chép danh sách',
                   onPressed: () => change(

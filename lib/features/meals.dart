@@ -4,6 +4,8 @@ import '../api.dart';
 import '../design.dart';
 import 'common.dart';
 import 'photo.dart';
+import 'quick_food.dart';
+import 'recipes.dart';
 
 class MealsPage extends StatefulWidget {
   const MealsPage({
@@ -95,6 +97,12 @@ class _MealsPageState extends LoadedPage<MealsPage, List<List<RowData>>> {
           'foodName',
           'Món ăn hoặc thực phẩm',
           type: FieldType.select,
+          createOption: () async {
+            final f = await createFood(context, api);
+            if (f == null) return null;
+            foods.add(f);
+            return f['name'] as String;
+          },
           options: options,
           value: foodName ?? str(item, 'foodName'),
         ),
@@ -112,7 +120,9 @@ class _MealsPageState extends LoadedPage<MealsPage, List<List<RowData>>> {
             'newName': v['name'],
             'newTimestamp': v['timestamp'],
             'newDishName': v['dishName'],
-            'newRecipeId': v['foodName'] == item['foodName']
+            'newRecipeId':
+                v['foodName'] == item['foodName'] &&
+                    v['dishName'] == item['dishName']
                 ? item['recipeId']
                 : null,
           });
@@ -412,6 +422,33 @@ class _MealsPageState extends LoadedPage<MealsPage, List<List<RowData>>> {
                                 fontSize: 14,
                               ),
                             ),
+                            onTap: item['recipeId'] == null
+                                ? null
+                                : () async {
+                                    await Navigator.of(context).push(
+                                      MaterialPageRoute<void>(
+                                        builder: (_) => RecipeDetailPage(
+                                          api: api,
+                                          recipeId: item['recipeId'] as int,
+                                          mealId: item['id'] as int,
+                                          initialServings:
+                                              item['servings'] as int?,
+                                          initialCompleted:
+                                              item['ingredientStatus'] ==
+                                              'completed',
+                                          openMeals: () {},
+                                        ),
+                                      ),
+                                    );
+                                    reload();
+                                  },
+                            subtitle: Text(switch (item['ingredientStatus']) {
+                              'completed' => 'Đã nấu',
+                              'enough' => 'Đủ nguyên liệu',
+                              'missing' => 'Thiếu nguyên liệu',
+                              'waiting' => 'Chờ đi chợ',
+                              _ => 'Chưa có định lượng',
+                            }),
                             trailing: RowMenu(
                               edit: () => plan(foods, original: item),
                               remove: () => remove(item, false),
@@ -664,6 +701,73 @@ class _MealsPageState extends LoadedPage<MealsPage, List<List<RowData>>> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (!cookbook)
+              TextButton.icon(
+                icon: const Icon(Icons.auto_awesome_outlined),
+                label: const Text('Gợi ý món ăn'),
+                onPressed: () => switchMode(true),
+              ),
+            if (!cookbook)
+              TextButton.icon(
+                icon: const Icon(Icons.shopping_cart_outlined),
+                label: const Text('Nguyên liệu 7 ngày'),
+                onPressed: () async {
+                  final from = isoDay(day),
+                      to = isoDay(day.add(const Duration(days: 6)));
+                  try {
+                    final summary = await api.get('meal/ingredient-summary', {
+                      'from': from,
+                      'to': to,
+                    });
+                    if (!mounted) return;
+                    final missing = rows(summary['missing']);
+                    final unknown = rows(summary['meals'])
+                        .where((m) => m['status'] == 'unknown')
+                        .length;
+                    final yes = await showDialog<bool>(
+                      context: this.context,
+                      builder: (c) => AlertDialog(
+                        title: const Text('Nguyên liệu còn thiếu'),
+                        content: SingleChildScrollView(
+                          child: Text(
+                            missing.isEmpty
+                                ? (unknown > 0
+                                      ? '$unknown món chưa có đủ định lượng để kiểm tra.'
+                                      : 'Đủ nguyên liệu cho lịch đã chọn.')
+                                : missing
+                                      .map(
+                                        (i) =>
+                                            '${i['foodName']}: ${amount(i['missingQuantity'])} ${i['unitName']}',
+                                      )
+                                      .join('\n'),
+                          ),
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(c, false),
+                            child: const Text('Đóng'),
+                          ),
+                          if (missing.isNotEmpty)
+                            FilledButton(
+                              onPressed: () => Navigator.pop(c, true),
+                              child: const Text('Thêm vào đi chợ'),
+                            ),
+                        ],
+                      ),
+                    );
+                    if (yes == true) {
+                      await change(
+                        () => api.post('meal/ingredient-summary/shopping', {
+                          'from': from,
+                          'to': to,
+                        }),
+                      );
+                    }
+                  } catch (e) {
+                    if (mounted) message(this.context, e.toString());
+                  }
+                },
+              ),
             Wrap(
               spacing: 12,
               runSpacing: 8,

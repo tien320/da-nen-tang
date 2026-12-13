@@ -4,6 +4,12 @@ import 'api.dart';
 import 'design.dart';
 import 'features/common.dart';
 
+DateTime? parseAuditTime(String value) {
+  final rawTime = value.replaceFirst(' ', 'T');
+  final zoned = RegExp(r'(Z|[+-]\d{2}(?::?\d{2})?)$').hasMatch(rawTime);
+  return DateTime.tryParse(zoned ? rawTime : '${rawTime}Z')?.toLocal();
+}
+
 enum _Area {
   users('Tài khoản', 'users', Icons.people_alt_outlined),
   categories('Loại thực phẩm', 'category', Icons.category_outlined),
@@ -106,6 +112,42 @@ class _AdminPageState extends LoadedPage<AdminPage, List<RowData>> {
       () => widget.api.delete('admin/food', {
         'groupId': familyId,
         'name': item['name'],
+      }),
+    );
+  }
+
+  Future<void> storageRule() async {
+    final categories = rows(await widget.api.get('food/category'));
+    if (!mounted) return;
+    await editEntry(
+      context,
+      'Gợi ý hạn bảo quản',
+      [
+        EntryField(
+          'category',
+          'Danh mục',
+          type: FieldType.select,
+          options: names(categories),
+        ),
+        const EntryField(
+          'location',
+          'Vị trí',
+          type: FieldType.select,
+          options: ['Ngăn mát', 'Ngăn đông', 'Nhiệt độ phòng'],
+        ),
+        const EntryField(
+          'days',
+          'Số ngày gợi ý',
+          type: FieldType.number,
+          value: '3',
+        ),
+      ],
+      (v) async => widget.api.put('admin/storage-rules', {
+        'categoryId': categories.firstWhere(
+          (c) => c['name'] == v['category'],
+        )['id'],
+        'location': v['location'],
+        'days': int.tryParse(v['days']) ?? -1,
       }),
     );
   }
@@ -240,9 +282,7 @@ class _AdminPageState extends LoadedPage<AdminPage, List<RowData>> {
   }
 
   Widget logTile(RowData row) {
-    final time = DateTime.tryParse(
-      '${str(row, 'time').replaceFirst(' ', 'T')}Z',
-    )?.toLocal();
+    final time = parseAuditTime(str(row, 'time'));
     final hhmm = time == null
         ? ''
         : '${shortDate(isoDay(time))} lúc ${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
@@ -384,6 +424,11 @@ class _AdminPageState extends LoadedPage<AdminPage, List<RowData>> {
       icon: const Icon(Icons.refresh),
     ),
     children: [
+      TextButton.icon(
+        onPressed: storageRule,
+        icon: const Icon(Icons.inventory_2_outlined),
+        label: const Text('Gợi ý hạn bảo quản'),
+      ),
       Wrap(
         spacing: 8,
         runSpacing: 6,

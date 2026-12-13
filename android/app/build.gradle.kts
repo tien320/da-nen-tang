@@ -49,8 +49,8 @@ android {
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
+            // CI and local demo builds use the same configured demo key.
+            // A developer without that key can still build with their debug key.
             signingConfig = signingConfigs.getByName(if (demoSigningFile.exists()) "demoRelease" else "debug")
         }
     }

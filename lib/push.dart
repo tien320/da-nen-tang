@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
@@ -94,17 +96,27 @@ class ExpiryPush {
     }
   }
 
+  Future<void> openSettings() async {
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      await const MethodChannel('vn.it4788.dicho/notifications')
+          .invokeMethod<void>('openSettings');
+    }
+  }
+
   Future<void> disable() async {
     if (!supported) return;
     await _cancelListeners();
     final key = _key;
     final token = await _storage.read(key: key);
     if (token != null) {
-      await api.delete('user/device', {'token': token});
-      if (Firebase.apps.isNotEmpty) {
-        await FirebaseMessaging.instance.unregister();
+      try {
+        await api.delete('user/device', {'token': token});
+      } finally {
+        if (Firebase.apps.isNotEmpty) {
+          await FirebaseMessaging.instance.unregister();
+        }
+        await _storage.delete(key: key);
       }
-      await _storage.delete(key: key);
     }
   }
 

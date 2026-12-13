@@ -4,6 +4,7 @@ import '../api.dart';
 import '../design.dart';
 import 'common.dart';
 import 'photo.dart';
+import 'quick_food.dart';
 
 String foodSearchKey(String value) {
   const groups = [
@@ -127,6 +128,26 @@ class _FoodPickerState extends State<FoodPicker> {
             absorbing: saving,
             child: Column(
               children: [
+                TextButton.icon(
+                  icon: const Icon(Icons.add),
+                  label: const Text('Tạo thực phẩm mới'),
+                  onPressed: saving
+                      ? null
+                      : () async {
+                          final f = await createFood(
+                            context,
+                            widget.api,
+                            name: search.text.trim(),
+                          );
+                          if (f != null && mounted) {
+                            setState(() {
+                              widget.foods.add(f);
+                              selected[f['name'] as String] =
+                                  TextEditingController(text: '1');
+                            });
+                          }
+                        },
+                ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 12, 8, 8),
                   child: Row(

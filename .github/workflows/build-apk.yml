@@ -35,11 +35,15 @@ jobs:
           echo "DICHO_DEMO_KEYSTORE_PATH=$RUNNER_TEMP/dicho-demo.keystore" >> "$GITHUB_ENV"
       - name: Build APK using Vercel API
         id: build
+        env:
+          DICHO_FIREBASE_ANDROID_JSON: ${{ secrets.DICHO_FIREBASE_ANDROID_JSON }}
         run: |
           flutter pub get
           flutter analyze
           flutter test
-          flutter build apk --release --dart-define=API_BASE_URL=https://dicho-six.vercel.app/it4788
+          test -n "$DICHO_FIREBASE_ANDROID_JSON"
+          printf '%s' "$DICHO_FIREBASE_ANDROID_JSON" > android/app/google-services.json
+          flutter build apk --release --dart-define=API_BASE_URL=https://dicho-six.vercel.app/it4788 --dart-define=ENABLE_PUSH=true
       - name: Verify APK signature and checksum
         run: |
           signer="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"

@@ -1,3 +1,5 @@
+import 'quick_food.dart';
+
 import 'package:flutter/material.dart';
 
 import '../api.dart';
@@ -301,6 +303,20 @@ class _EditorState extends State<RecipeEditor> {
                 padding: const EdgeInsets.all(12),
                 child: Column(
                   children: [
+                    TextButton.icon(
+                      icon: const Icon(Icons.add),
+                      label: const Text('Tạo thực phẩm mới'),
+                      onPressed: () async {
+                        final f = await createFood(context, widget.api);
+                        if (f != null && mounted) {
+                          setState(() {
+                            widget.foods.add(f);
+                            i['foodName'] = f['name'];
+                            i['unitName'] = f['unitName'];
+                          });
+                        }
+                      },
+                    ),
                     DropdownButtonFormField<String>(
                       isExpanded: true,
                       initialValue: i['foodName'] as String?,

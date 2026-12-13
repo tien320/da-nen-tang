@@ -57,13 +57,10 @@ class _ReportsPageState extends LoadedPage<ReportsPage, RowData> {
     required Color accent,
     required Color accentBg,
   }) {
-    final maxQty = items.fold<double>(
-      0,
-      (m, i) {
-        final q = double.tryParse(str(i, 'quantity')) ?? 0;
-        return q > m ? q : m;
-      },
-    );
+    final maxQty = items.fold<double>(0, (m, i) {
+      final q = double.tryParse(str(i, 'quantity')) ?? 0;
+      return q > m ? q : m;
+    });
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
@@ -226,20 +223,35 @@ class _ReportsPageState extends LoadedPage<ReportsPage, RowData> {
           accent: const Color(0xff99613f),
           accentBg: const Color(0xfff3e5d8),
         );
-        return LayoutBuilder(
-          builder: (context, box) => box.maxWidth >= 600
-              ? Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: purchase),
-                    const SizedBox(width: 12),
-                    Expanded(child: consume),
-                  ],
-                )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [purchase, const SizedBox(height: 12), consume],
-                ),
+        final waste = breakdown(
+          'Đã bỏ đi',
+          Icons.delete_outline,
+          rows(data['wasted']),
+          'Chưa ghi nhận thực phẩm bỏ đi.',
+          accent: const Color(0xff994433),
+          accentBg: const Color(0xffffeee8),
+        );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            waste,
+            const SizedBox(height: 12),
+            LayoutBuilder(
+              builder: (context, box) => box.maxWidth >= 600
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: purchase),
+                        const SizedBox(width: 12),
+                        Expanded(child: consume),
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [purchase, const SizedBox(height: 12), consume],
+                    ),
+            ),
+          ],
         );
       }),
     ],

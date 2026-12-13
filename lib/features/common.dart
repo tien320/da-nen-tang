@@ -266,18 +266,26 @@ class RowMenu extends StatelessWidget {
     required this.edit,
     required this.remove,
     this.receive,
+    this.discard,
   });
   final VoidCallback edit, remove;
-  final VoidCallback? receive;
+  final VoidCallback? receive, discard;
   @override
   Widget build(BuildContext context) => PopupMenuButton<String>(
     tooltip: 'Tùy chọn',
     onSelected: (s) => s == 'edit'
         ? edit()
+        : s == 'discard'
+        ? discard?.call()
         : s == 'stock'
         ? receive?.call()
         : remove(),
     itemBuilder: (context) => [
+      if (discard != null)
+        const PopupMenuItem(
+          value: 'discard',
+          child: Text('Bỏ đi (hỏng, hết hạn)'),
+        ),
       if (receive != null)
         const PopupMenuItem(value: 'stock', child: Text('Nhập vào tủ lạnh')),
       const PopupMenuItem(value: 'edit', child: Text('Chỉnh sửa')),
@@ -318,12 +326,16 @@ class EntryField {
     this.options = const [],
     this.initialChoices = const [],
     this.limit,
+    this.createOption,
+    this.suggest,
   });
   final String key, label, value;
   final bool optional;
   final FieldType type;
   final List<String> options, initialChoices;
   final double? limit;
+  final Future<String?> Function(Map<String, dynamic>)? suggest;
+  final Future<String?> Function()? createOption;
 }
 
 Future<bool> editEntry(
@@ -437,8 +449,32 @@ class _EntryEditorState extends State<_EntryEditor> {
       return ListTile(
         contentPadding: EdgeInsets.zero,
         title: Text(f.label),
-        subtitle: Text(shortDate(values[f.key])),
-        trailing: const Icon(Icons.event_outlined),
+        subtitle: Text(
+          values[f.key].toString().isEmpty
+              ? 'Không có hạn'
+              : shortDate(values[f.key]),
+        ),
+        leading: f.optional
+            ? IconButton(
+                tooltip: 'Không có hạn',
+                icon: const Icon(Icons.event_busy),
+                onPressed: () => setState(() => values[f.key] = ''),
+              )
+            : null,
+        trailing: f.suggest == null
+            ? const Icon(Icons.event_outlined)
+            : IconButton(
+                tooltip: 'Gợi ý hạn theo vị trí',
+                icon: const Icon(Icons.auto_awesome_outlined),
+                onPressed: saving
+                    ? null
+                    : () async {
+                        final day = await f.suggest!(values);
+                        if (day != null && mounted) {
+                          setState(() => values[f.key] = day);
+                        }
+                      },
+              ),
         onTap: () async {
           final current = DateTime.tryParse(values[f.key]) ?? DateTime.now();
           final chosen = await showDatePicker(
@@ -482,9 +518,33 @@ class _EntryEditorState extends State<_EntryEditor> {
     }
     if (f.type == FieldType.select) {
       return DropdownButtonFormField<String>(
+        key: ValueKey('${f.key}-${values[f.key]}'),
         isExpanded: true,
-        decoration: InputDecoration(labelText: f.label),
-        initialValue: f.options.contains(f.value) ? f.value : null,
+        decoration: InputDecoration(
+          labelText: f.label,
+          suffixIcon: f.createOption == null
+              ? null
+              : IconButton(
+                  tooltip: 'Tạo thực phẩm mới',
+                  icon: const Icon(Icons.add),
+                  onPressed: saving
+                      ? null
+                      : () async {
+                          final created = await f.createOption!();
+                          if (created != null && mounted) {
+                            setState(() {
+                              if (!f.options.contains(created)) {
+                                f.options.add(created);
+                              }
+                              values[f.key] = created;
+                            });
+                          }
+                        },
+                ),
+        ),
+        initialValue: f.options.contains(values[f.key])
+            ? values[f.key] as String
+            : null,
         validator: (v) => v == null && !f.optional
             ? 'Vui lòng chọn ${f.label.toLowerCase()}'
             : null,

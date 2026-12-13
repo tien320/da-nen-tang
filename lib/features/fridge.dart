@@ -4,6 +4,7 @@ import '../api.dart';
 import '../design.dart';
 import 'common.dart';
 import 'photo.dart';
+import 'quick_food.dart';
 
 class FridgePage extends StatefulWidget {
   const FridgePage({super.key, required this.api});
@@ -41,7 +42,7 @@ class _FridgePageState extends LoadedPage<FridgePage, List<List<RowData>>> {
 
   String expiryLabel(RowData item) {
     final days = daysRemaining(item);
-    if (days == null) return '';
+    if (days == null) return 'Không có hạn';
     if (days < 0) return 'Đã hết hạn';
     if (days == 0) return 'Hết hạn hôm nay';
     if (days <= 3) return 'Còn $days ngày';
@@ -111,11 +112,7 @@ class _FridgePageState extends LoadedPage<FridgePage, List<List<RowData>>> {
     RowData? entry,
   ]) async {
     final item = entry ?? {};
-    final used = stock
-        .where((i) => i['id'] != item['id'])
-        .map((i) => i['foodName'])
-        .toSet();
-    final options = names(foods)..removeWhere(used.contains);
+    final options = names(foods);
     if (options.isEmpty) {
       message(
         context,
@@ -131,6 +128,12 @@ class _FridgePageState extends LoadedPage<FridgePage, List<List<RowData>>> {
           'foodName',
           'Thực phẩm',
           type: FieldType.select,
+          createOption: () async {
+            final f = await createFood(context, api);
+            if (f == null) return null;
+            foods.add(f);
+            return f['name'] as String;
+          },
           options: options,
           value: str(item, 'foodName'),
         ),
@@ -143,6 +146,8 @@ class _FridgePageState extends LoadedPage<FridgePage, List<List<RowData>>> {
         EntryField(
           'useWithin',
           'Hạn sử dụng',
+          suggest: (v) => suggestExpiry(context, api, foods, v),
+          optional: true,
           type: FieldType.day,
           value: entry == null
               ? isoDay(DateTime.now().add(const Duration(days: 3)))
@@ -268,6 +273,38 @@ class _FridgePageState extends LoadedPage<FridgePage, List<List<RowData>>> {
                   ),
                 ),
                 RowMenu(
+                  discard: () async {
+                    if (await confirmDelete(
+                          context,
+                          'Bỏ đi ${str(item, 'foodName')} và ghi nhận lãng phí',
+                        ) &&
+                        mounted) {
+                      final ok = await editEntry(
+                        context,
+                        'Bỏ đi thực phẩm',
+                        [
+                          const EntryField(
+                            'reason',
+                            'Lý do',
+                            type: FieldType.select,
+                            options: ['Hết hạn', 'Hư hỏng', 'Khác'],
+                          ),
+                          EntryField(
+                            'quantity',
+                            'Số lượng bỏ đi',
+                            type: FieldType.number,
+                            value: amount(item['quantity']),
+                            limit: (item['quantity'] as num).toDouble(),
+                          ),
+                        ],
+                        (v) async => api.post('fridge/discard', {
+                          'itemId': item['id'],
+                          ...v,
+                        }),
+                      );
+                      if (ok) reload();
+                    }
+                  },
                   edit: () => itemForm(foods, stock, item),
                   remove: () => remove(item, false),
                 ),
